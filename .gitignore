@@ -1,0 +1,39 @@
+﻿# Ambiente Python
+.venv/
+**/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Variáveis de ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Banco de dados local
+*.sqlite3
+
+# Arquivos gerados pelo Django
+media/*
+!media/.gitkeep
+staticfiles/
+
+# Certificados e arquivos privados
+private_certificates/
+
+# Node.js / React
+node_modules/
+frontend/dist/
+frontend/build/
+frontend/.vite/
+
+# Ferramentas e sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Exportações antigas da documentação OpenAPI
+backend/docs/*.zip
