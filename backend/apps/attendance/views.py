@@ -26,6 +26,7 @@ from reportlab.platypus import (
 from rest_framework import viewsets
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.renderers import BaseRenderer
 from rest_framework.views import APIView
 
 from drf_spectacular.utils import (
@@ -52,6 +53,20 @@ def can_manage_event(user, event):
         user.is_active
         and user.role in ('organizer', 'admin')
         and event.organizer_id == user.pk
+    )
+
+
+def can_export_attendance(user, event):
+    """Verifica quem pode exportar listas de frequência em PDF."""
+    return (
+        user.is_active
+        and (
+            user.role == 'admin'
+            or (
+                user.role == 'organizer'
+                and event.organizer_id == user.pk
+            )
+        )
     )
 
 
@@ -111,17 +126,42 @@ class AttendanceViewSet(viewsets.ModelViewSet):
         qs = self.queryset.all()
         user = self.request.user
 
-        # Administradores e organizadores podem consultar suas próprias
-        # frequências e as frequências dos eventos sob sua responsabilidade.
-        if user.role in ('organizer', 'admin'):
-            return (
+        # Administradores podem consultar todas as frequências.
+        if user.role == 'admin':
+            pass
+
+        # Organizadores consultam frequências dos eventos
+        # sob sua responsabilidade e dos eventos que participaram.
+        elif user.role == 'organizer':
+            qs = (
                 qs.filter(**{self.owner_path: user})
                 | qs.filter(**{self.participant_path: user})
-            ).distinct().order_by('-recorded_at', '-id')
+            ).distinct()
 
-        return qs.filter(
-            **{self.participant_path: user}
-        ).order_by('-recorded_at', '-id')
+        # Participantes consultam apenas suas próprias frequências.
+        else:
+            qs = qs.filter(
+                **{self.participant_path: user}
+            )
+
+        # Quando informado, limita a consulta ao evento solicitado.
+        event_id = self.request.query_params.get('event')
+
+        if event_id:
+            qs = qs.filter(**{self.event_path: event_id})
+
+        # Quando a consulta for de frequência de atividade,
+        # limita os resultados à atividade selecionada.
+        subevent_path = getattr(self, 'subevent_path', None)
+
+        if subevent_path:
+            for parameter in ('subevent', 'activity'):
+                subevent_id = self.request.query_params.get(parameter)
+
+                if subevent_id:
+                    qs = qs.filter(**{subevent_path: subevent_id})
+
+        return qs.order_by('-recorded_at', '-id')
 
     def check_record(self, registration):
         """Valida permissões e condições para registrar a frequência."""
@@ -205,9 +245,10 @@ class AttendanceViewSet(viewsets.ModelViewSet):
         summary='Listar frequências dos eventos',
         description=(
             'Lista os registros de frequência dos eventos acessíveis '
-            'ao usuário autenticado. Organizadores e administradores '
-            'podem consultar frequências dos eventos sob sua responsabilidade '
-            'e suas próprias frequências como participantes.'
+            'ao usuário autenticado. Organizadores consultam frequências '
+            'dos eventos sob sua responsabilidade e suas próprias '
+            'frequências como participantes. Administradores podem '
+            'consultar todas as frequências.'
         ),
         tags=['Frequência'],
     ),
@@ -246,6 +287,7 @@ class EventAttendanceViewSet(AttendanceViewSet):
     registration_field = 'registration'
     owner_path = 'registration__event__organizer'
     participant_path = 'registration__user'
+    event_path = 'registration__event_id'
 
 
 @extend_schema_view(
@@ -293,12 +335,26 @@ class SubeventAttendanceViewSet(AttendanceViewSet):
     registration_field = 'subevent_registration'
     owner_path = 'subevent_registration__registration__event__organizer'
     participant_path = 'subevent_registration__registration__user'
+    event_path = 'subevent_registration__registration__event_id'
+    subevent_path = 'subevent_registration__subevent_id'
+
+
+class PDFRenderer(BaseRenderer):
+    """Permite que as Views de exportação aceitem requisições de PDF."""
+
+    media_type = 'application/pdf'
+    format = 'pdf'
+    charset = None
+
+    def render(self, data, accepted_media_type=None, renderer_context=None):
+        return data
 
 
 class AttendanceSheetViewSet(viewsets.ViewSet):
     """Exporta uma lista de participantes e presenças para impressão."""
 
     permission_classes = [IsAuthenticated]
+    renderer_classes = [PDFRenderer]
 
     @extend_schema(
         summary='Exportar frequência do evento em PDF',
@@ -306,7 +362,8 @@ class AttendanceSheetViewSet(viewsets.ViewSet):
             'Gera uma lista em PDF com os participantes inscritos '
             'ativamente no evento e a situação da frequência de cada um. '
             'A situação pode ser Presente, Ausente ou Não marcada. '
-            'Apenas o organizador responsável pode realizar a exportação.'
+            'Não permite exportar quando não existem participantes inscritos. '
+            'Organizadores responsáveis e administradores podem realizar a exportação.'
         ),
         parameters=[
             OpenApiParameter(
@@ -318,6 +375,9 @@ class AttendanceSheetViewSet(viewsets.ViewSet):
         ],
         responses={
             (200, 'application/pdf'): OpenApiTypes.BINARY,
+            400: OpenApiResponse(
+                description='Evento sem participantes. Não há lista de frequência para exportar.'
+            ),
             403: OpenApiResponse(
                 description='Usuário sem permissão para exportar a lista.'
             ),
@@ -330,10 +390,10 @@ class AttendanceSheetViewSet(viewsets.ViewSet):
             pk=pk,
         )
 
-        if not can_manage_event(request.user, event):
+        if not can_export_attendance(request.user, event):
             raise PermissionDenied(
-                'Somente o organizador responsável ou um administrador '
-                'responsável pelo evento pode baixar a lista.'
+                'Somente organizadores responsáveis e administradores '
+                'podem baixar a lista.'
             )
 
         registrations = Registration.objects.filter(
@@ -343,6 +403,12 @@ class AttendanceSheetViewSet(viewsets.ViewSet):
             'user',
             'attendance',
         ).order_by('user__full_name')
+
+        # Não gera PDF quando o evento não possui participantes ativos.
+        if not registrations.exists():
+            raise ValidationError(
+                'Evento sem participantes. Não há lista de frequência para exportar.'
+            )
 
         rows = [['Participante', 'E-mail', 'Frequência']]
 
@@ -407,6 +473,7 @@ class SubeventAttendanceSheetView(APIView):
     """Exporta a frequência de uma atividade específica em PDF."""
 
     permission_classes = [IsAuthenticated]
+    renderer_classes = [PDFRenderer]
 
     @extend_schema(
         summary='Exportar frequência da atividade em PDF',
@@ -414,10 +481,14 @@ class SubeventAttendanceSheetView(APIView):
             'Gera uma lista em PDF com os participantes inscritos '
             'ativamente na atividade e a situação da frequência de cada um. '
             'A situação pode ser Presente, Ausente ou Não marcada. '
-            'Apenas o organizador responsável pelo evento pode exportar.'
+            'Não permite exportar quando não existem participantes inscritos. '
+            'Organizadores responsáveis e administradores podem exportar.'
         ),
         responses={
             (200, 'application/pdf'): OpenApiTypes.BINARY,
+            400: OpenApiResponse(
+                description='Atividade sem participantes. Não há lista de frequência para exportar.'
+            ),
             403: OpenApiResponse(
                 description='Usuário sem permissão para exportar a lista.'
             ),
@@ -433,10 +504,10 @@ class SubeventAttendanceSheetView(APIView):
             pk=pk,
         )
 
-        if not can_manage_event(request.user, atividade.event):
+        if not can_export_attendance(request.user, atividade.event):
             raise PermissionDenied(
-                'Somente o organizador responsável ou um administrador '
-                'responsável pelo evento pode baixar esta lista.'
+                'Somente organizadores responsáveis e administradores '
+                'podem baixar esta lista.'
             )
 
         inscricoes = SubeventRegistration.objects.filter(
@@ -447,6 +518,12 @@ class SubeventAttendanceSheetView(APIView):
             'registration__user',
             'attendance',
         ).order_by('registration__user__full_name')
+
+        # Não gera PDF quando a atividade não possui participantes ativos.
+        if not inscricoes.exists():
+            raise ValidationError(
+                'Atividade sem participantes. Não há lista de frequência para exportar.'
+            )
 
         linhas = [['Participante', 'E-mail', 'Frequência']]
 

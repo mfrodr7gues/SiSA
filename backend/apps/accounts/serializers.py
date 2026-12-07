@@ -21,6 +21,7 @@ def normalize_siape(value):
     return value.strip()
 
 
+
 class UserSerializer(serializers.ModelSerializer):
     """Representação dos dados públicos e cadastrais do usuário."""
 
@@ -44,12 +45,21 @@ class UserSerializer(serializers.ModelSerializer):
             'id',
             'role',
             'email',
-            'siape',
-            'institutional_email',
             'is_active',
             'created_at',
         ]
         extra_kwargs = {
+            'siape': {
+                'required': False,
+                'allow_null': True,
+                'allow_blank': True,
+                'help_text': 'SIAPE do organizador.',
+            },
+            'institutional_email': {
+                'required': False,
+                'allow_blank': True,
+                'help_text': 'E-mail institucional do organizador.',
+            },
             'full_name': {
                 'help_text': 'Nome completo do usuário.',
             },
@@ -67,6 +77,47 @@ class UserSerializer(serializers.ModelSerializer):
             },
         }
 
+    def validate_siape(self, value):
+        """Permite alteração do SIAPE somente por organizadores."""
+
+        if self.instance.role != 'organizer':
+            raise serializers.ValidationError(
+                'Somente organizadores podem alterar o SIAPE.'
+            )
+
+        if value:
+            value = normalize_siape(value)
+
+            if User.objects.filter(
+                siape=value
+            ).exclude(pk=self.instance.pk).exists():
+                raise serializers.ValidationError(
+                    'SIAPE já utilizado.'
+                )
+
+        return value or None
+
+    def validate_institutional_email(self, value):
+        """Permite alteração do e-mail institucional somente por organizadores."""
+
+        if self.instance.role != 'organizer':
+            raise serializers.ValidationError(
+                'Somente organizadores podem alterar o e-mail institucional.'
+            )
+
+        if value:
+            value = normalize_email(value)
+
+            if User.objects.filter(
+                institutional_email__iexact=value
+            ).exclude(pk=self.instance.pk).exclude(
+                institutional_email=''
+            ).exists():
+                raise serializers.ValidationError(
+                    'E-mail institucional já utilizado.'
+                )
+
+        return value
 
 class RegisterSerializer(serializers.Serializer):
     """Dados necessários para cadastrar uma conta."""

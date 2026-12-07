@@ -1,7 +1,9 @@
+
 """Emissão de certificados PDF com QR Code para validação autenticada.
 
-A carga horária é calculada pelas sessões cadastradas da atividade.
-Intervalos sobrepostos não são contabilizados duas vezes.
+A carga horária é calculada automaticamente pelas sessões cadastradas.
+Intervalos sobrepostos não são contabilizados duas vezes dentro
+de cada atividade.
 """
 
 from io import BytesIO
@@ -29,47 +31,16 @@ from xml.sax.saxutils import escape
 from .models import Certificate
 from apps.attendance.models import EventAttendance, SubeventAttendance
 from apps.events.models import Event, Subevent
+from apps.events.services import (
+    calculate_event_workload_minutes,
+    calculate_subevent_workload_minutes,
+)
 from apps.registrations.models import Registration, SubeventRegistration
 
 
-def workload(activity):
-    """Calcula os minutos das sessões dentro do período da atividade."""
-
-    inicio_atividade = activity.starts_at
-    fim_atividade = activity.ends_at
-    intervalos = []
-
-    for sessao in activity.sessions.all():
-        inicio = max(sessao.starts_at, inicio_atividade)
-        fim = min(sessao.ends_at, fim_atividade)
-
-        if inicio < fim:
-            intervalos.append((inicio, fim))
-
-    if not intervalos:
-        return 0
-
-    intervalos.sort(key=lambda intervalo: intervalo[0])
-
-    inicio_atual, fim_atual = intervalos[0]
-    segundos_totais = 0
-
-    for inicio, fim in intervalos[1:]:
-        if inicio <= fim_atual:
-            fim_atual = max(fim_atual, fim)
-        else:
-            segundos_totais += (
-                fim_atual - inicio_atual
-            ).total_seconds()
-
-            inicio_atual = inicio
-            fim_atual = fim
-
-    segundos_totais += (
-        fim_atual - inicio_atual
-    ).total_seconds()
-
-    return int(segundos_totais // 60)
+def workload(event):
+    """Retorna a carga horária total do evento em minutos."""
+    return calculate_event_workload_minutes(event)
 
 
 def create_pdf(certificate):
@@ -253,7 +224,7 @@ def _issue_event_certificate(attendance_id, now):
         ).exists():
             return 0, 0
 
-        minutes = workload(event)
+        minutes = calculate_event_workload_minutes(event)
 
         if minutes <= 0:
             return 0, 1
@@ -347,7 +318,7 @@ def _issue_subevent_certificate(attendance_id, now):
         ).exists():
             return 0, 0
 
-        minutes = workload(subevent)
+        minutes = calculate_subevent_workload_minutes(subevent)
 
         if minutes <= 0:
             return 0, 1

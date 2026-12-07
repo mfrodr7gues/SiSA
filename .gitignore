@@ -37,3 +37,7 @@ Thumbs.db
 
 # Exportações antigas da documentação OpenAPI
 backend/docs/*.zip
+
+# Arquivos temporarios e scripts historicos
+*.bak
+/backend/scripts/historico/

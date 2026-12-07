@@ -104,16 +104,29 @@ class RegistrationViewSet(viewsets.ReadOnlyModelViewSet):
 
         user = self.request.user
 
-        if user.role in ('organizer', 'admin'):
-            return (
+        # Administradores podem consultar todas as inscrições.
+        if user.role == 'admin':
+            pass
+
+        # Organizadores consultam as próprias inscrições
+        # e as inscrições dos eventos sob sua responsabilidade.
+        elif user.role == 'organizer':
+            qs = (
                 qs.filter(user=user)
                 | qs.filter(event__organizer=user)
-            ).order_by('-registered_at', '-id')
+            ).distinct()
 
-        return qs.filter(user=user).order_by(
-            '-registered_at',
-            '-id',
-        )
+        # Participantes consultam somente as próprias inscrições.
+        else:
+            qs = qs.filter(user=user)
+
+        # Aplica o filtro pelo evento, quando informado.
+        event_id = self.request.query_params.get('event')
+
+        if event_id:
+            qs = qs.filter(event_id=event_id)
+
+        return qs.order_by('-registered_at', '-id')
 
     @extend_schema(
         summary='Listar minhas inscrições',
@@ -647,15 +660,37 @@ class SubeventRegistrationViewSet(viewsets.ReadOnlyModelViewSet):
 
         user = self.request.user
 
-        if user.role in ('organizer', 'admin'):
-            return (
+        # Administradores podem consultar todas as inscrições.
+        if user.role == 'admin':
+            pass
+
+        # Organizadores consultam as próprias inscrições
+        # e as inscrições dos eventos sob sua responsabilidade.
+        elif user.role == 'organizer':
+            qs = (
                 qs.filter(registration__user=user)
                 | qs.filter(registration__event__organizer=user)
-            ).order_by('-registered_at', '-id')
+            ).distinct()
 
-        return qs.filter(
-            registration__user=user
-        ).order_by('-registered_at', '-id')
+        # Participantes consultam somente as próprias inscrições.
+        else:
+            qs = qs.filter(registration__user=user)
+
+        # Aplica o filtro pelo evento, quando informado.
+        event_id = self.request.query_params.get('event')
+
+        if event_id:
+            qs = qs.filter(registration__event_id=event_id)
+
+        # Aplica o filtro pela atividade selecionada.
+        # O frontend pode enviar o identificador como "subevent" ou "activity".
+        for parameter in ('subevent', 'activity'):
+            subevent_id = self.request.query_params.get(parameter)
+
+            if subevent_id:
+                qs = qs.filter(subevent_id=subevent_id)
+
+        return qs.order_by('-registered_at', '-id')
 
     @extend_schema(
         summary='Cancelar inscrição em atividade',

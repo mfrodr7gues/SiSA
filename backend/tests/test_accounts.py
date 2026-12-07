@@ -313,7 +313,7 @@ def test_registration_rejects_invalid_email():
 
 
 @pytest.mark.django_db
-def test_admin_can_promote_organizer_to_admin_and_demote_after_reassignment():
+def test_admin_can_promote_and_demote_organizer_without_reassignment():
     from datetime import timedelta
     from django.utils import timezone
     from apps.events.models import Event
@@ -336,6 +336,7 @@ def test_admin_can_promote_organizer_to_admin_and_demote_after_reassignment():
     client = APIClient()
     client.force_authenticate(user=admin)
 
+    # Promove o organizador para administrador.
     response = client.post(
         f'/api/v1/administracao/usuarios/{organizer.pk}/alterar-perfil/',
         {'role': 'admin'},
@@ -364,26 +365,7 @@ def test_admin_can_promote_organizer_to_admin_and_demote_after_reassignment():
         created_by=admin,
     )
 
-    response = client.post(
-        f'/api/v1/administracao/usuarios/{organizer.pk}/alterar-perfil/',
-        {'role': 'participant'},
-        format='json',
-    )
-
-    assert response.status_code == 400
-    assert 'eventos_para_transferir' in response.data
-
-    replacement = User.objects.create_user(
-        email='replacement@example.com',
-        password='Strong12345!',
-        full_name='Novo Organizador',
-        role='organizer',
-        siape='SIAPE-200',
-    )
-
-    event.organizer = replacement
-    event.save(update_fields=['organizer'])
-
+    # Rebaixa para participante sem exigir transferência.
     response = client.post(
         f'/api/v1/administracao/usuarios/{organizer.pk}/alterar-perfil/',
         {'role': 'participant'},
@@ -393,9 +375,16 @@ def test_admin_can_promote_organizer_to_admin_and_demote_after_reassignment():
     assert response.status_code == 200, response.data
 
     organizer.refresh_from_db()
+    event.refresh_from_db()
+
     assert organizer.role == 'participant'
     assert organizer.siape is None
+    assert organizer.institutional_email == ''
 
+    # O evento permanece associado ao responsável original.
+    assert event.organizer_id == organizer.pk
+    assert event.created_by_id == admin.pk
+    assert Event.objects.filter(pk=event.pk).exists()
 
 @pytest.mark.django_db
 def test_deactivating_organizer_preserves_event_and_marks_pending_responsible():
@@ -558,7 +547,7 @@ def test_admin_logically_deletes_other_organizer_event_and_preserves_history():
 
 
 @pytest.mark.django_db
-def test_organizer_events_must_be_transferred_before_any_profile_change():
+def test_organizer_can_change_role_without_transferring_events():
     from datetime import timedelta
     from django.utils import timezone
     from apps.events.models import Event
@@ -577,18 +566,10 @@ def test_organizer_events_must_be_transferred_before_any_profile_change():
         siape='SIAPE-ROLE-1',
     )
 
-    new_organizer = User.objects.create_user(
-        email='replacement-role@example.com',
-        password='Strong12345!',
-        full_name='Novo responsável',
-        role='organizer',
-        siape='SIAPE-ROLE-2',
-    )
-
     now = timezone.now()
 
     event = Event.objects.create(
-        title='Evento para transferência',
+        title='Evento do organizador',
         description='Teste',
         event_type='Oficina',
         location='Campus Cedro',
@@ -605,6 +586,7 @@ def test_organizer_events_must_be_transferred_before_any_profile_change():
     client = APIClient()
     client.force_authenticate(user=admin)
 
+    # O administrador não ganha permissão para gerenciar o evento.
     edit_response = client.patch(
         f'/api/v1/eventos/{event.pk}/',
         {'title': 'Tentativa indevida'},
@@ -619,23 +601,24 @@ def test_organizer_events_must_be_transferred_before_any_profile_change():
 
     assert cancel_response.status_code == 403
 
+    # A mudança para participante não exige transferência.
     profile_response = client.post(
         f'/api/v1/administracao/usuarios/{organizer.pk}/alterar-perfil/',
-        {'role': 'admin'},
+        {'role': 'participant'},
         format='json',
     )
 
-    assert profile_response.status_code == 400
-    assert 'eventos_para_transferir' in profile_response.data
+    assert profile_response.status_code == 200, profile_response.data
 
-    transfer_response = client.patch(
-        f'/api/v1/administracao/eventos/{event.pk}/responsavel/',
-        {'organizer': str(new_organizer.pk)},
-        format='json',
-    )
+    organizer.refresh_from_db()
+    event.refresh_from_db()
 
-    assert transfer_response.status_code == 200
+    assert organizer.role == 'participant'
+    assert event.organizer_id == organizer.pk
+    assert event.created_by_id == organizer.pk
+    assert Event.objects.filter(pk=event.pk).exists()
 
+    # A mudança posterior para administrador também é permitida.
     profile_response = client.post(
         f'/api/v1/administracao/usuarios/{organizer.pk}/alterar-perfil/',
         {'role': 'admin'},
@@ -644,6 +627,12 @@ def test_organizer_events_must_be_transferred_before_any_profile_change():
 
     assert profile_response.status_code == 200, profile_response.data
 
+    organizer.refresh_from_db()
+    event.refresh_from_db()
+
+    assert organizer.role == 'admin'
+    assert event.organizer_id == organizer.pk
+    assert event.created_by_id == organizer.pk
 
 @pytest.mark.django_db
 def test_controlled_superuser_creation_sets_admin_role():
@@ -656,3 +645,192 @@ def test_controlled_superuser_creation_sets_admin_role():
     assert admin.role == 'admin'
     assert admin.is_staff is True
     assert admin.is_superuser is True
+
+
+@pytest.mark.django_db
+def test_organizer_can_update_own_institutional_data():
+    organizer = User.objects.create_user(
+        email='organizer-profile@example.com',
+        password='Strong12345!',
+        full_name='Organizador',
+        role='organizer',
+        siape='SIAPE-1000',
+        institutional_email='antigo@ifce.edu.br',
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=organizer)
+
+    response = client.patch(
+        '/api/v1/usuarios/meu-perfil/',
+        {
+            'siape': ' SIAPE-2000 ',
+            'institutional_email': ' NOVO@IFCE.EDU.BR ',
+        },
+        format='json',
+    )
+
+    assert response.status_code == 200, response.data
+
+    organizer.refresh_from_db()
+
+    assert organizer.siape == 'SIAPE-2000'
+    assert organizer.institutional_email == 'novo@ifce.edu.br'
+
+
+@pytest.mark.django_db
+def test_participant_cannot_update_institutional_data():
+    participant = User.objects.create_user(
+        email='participant-profile@example.com',
+        password='Strong12345!',
+        full_name='Participante',
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=participant)
+
+    response = client.patch(
+        '/api/v1/usuarios/meu-perfil/',
+        {
+            'siape': 'SIAPE-3000',
+            'institutional_email': 'participante@ifce.edu.br',
+        },
+        format='json',
+    )
+
+    assert response.status_code == 400
+
+    participant.refresh_from_db()
+
+    assert participant.siape is None
+    assert participant.institutional_email == ''
+
+
+@pytest.mark.django_db
+def test_admin_cannot_update_own_institutional_data():
+    admin = User.objects.create_superuser(
+        email='admin-profile@example.com',
+        password='Strong12345!',
+        full_name='Administrador',
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=admin)
+
+    response = client.patch(
+        '/api/v1/usuarios/meu-perfil/',
+        {
+            'siape': 'SIAPE-4000',
+            'institutional_email': 'admin@ifce.edu.br',
+        },
+        format='json',
+    )
+
+    assert response.status_code == 400
+
+    admin.refresh_from_db()
+
+    assert admin.siape is None
+    assert admin.institutional_email == ''
+
+
+@pytest.mark.django_db
+def test_organizer_cannot_use_another_users_siape():
+    User.objects.create_user(
+        email='other-organizer@example.com',
+        password='Strong12345!',
+        full_name='Outro Organizador',
+        role='organizer',
+        siape='SIAPE-5000',
+    )
+
+    organizer = User.objects.create_user(
+        email='current-organizer@example.com',
+        password='Strong12345!',
+        full_name='Organizador Atual',
+        role='organizer',
+        siape='SIAPE-5001',
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=organizer)
+
+    response = client.patch(
+        '/api/v1/usuarios/meu-perfil/',
+        {'siape': 'SIAPE-5000'},
+        format='json',
+    )
+
+    assert response.status_code == 400
+    assert 'siape' in response.data
+
+    organizer.refresh_from_db()
+    assert organizer.siape == 'SIAPE-5001'
+
+
+@pytest.mark.django_db
+def test_organizer_cannot_use_another_users_institutional_email():
+    User.objects.create_user(
+        email='other-email-organizer@example.com',
+        password='Strong12345!',
+        full_name='Outro Organizador',
+        role='organizer',
+        siape='SIAPE-6000',
+        institutional_email='existente@ifce.edu.br',
+    )
+
+    organizer = User.objects.create_user(
+        email='current-email-organizer@example.com',
+        password='Strong12345!',
+        full_name='Organizador Atual',
+        role='organizer',
+        siape='SIAPE-6001',
+        institutional_email='atual@ifce.edu.br',
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=organizer)
+
+    response = client.patch(
+        '/api/v1/usuarios/meu-perfil/',
+        {'institutional_email': 'EXISTENTE@IFCE.EDU.BR'},
+        format='json',
+    )
+
+    assert response.status_code == 400
+    assert 'institutional_email' in response.data
+
+    organizer.refresh_from_db()
+    assert organizer.institutional_email == 'atual@ifce.edu.br'
+
+
+@pytest.mark.django_db
+def test_user_cannot_change_own_role_or_login_email_through_profile():
+    organizer = User.objects.create_user(
+        email='protected-profile@example.com',
+        password='Strong12345!',
+        full_name='Organizador Protegido',
+        role='organizer',
+        siape='SIAPE-7000',
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=organizer)
+
+    response = client.patch(
+        '/api/v1/usuarios/meu-perfil/',
+        {
+            'full_name': 'Nome Atualizado',
+            'role': 'admin',
+            'email': 'novo-email@example.com',
+        },
+        format='json',
+    )
+
+    assert response.status_code == 200, response.data
+
+    organizer.refresh_from_db()
+
+    assert organizer.full_name == 'Nome Atualizado'
+    assert organizer.role == 'organizer'
+    assert organizer.email == 'protected-profile@example.com'

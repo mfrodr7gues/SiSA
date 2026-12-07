@@ -527,3 +527,324 @@ def test_other_organizer_cannot_download_attendance_sheet(attendance_setup):
     )
 
     assert response.status_code == 403
+
+
+
+@pytest.mark.django_db
+def test_event_attendance_list_filters_by_event(attendance_setup):
+    data = attendance_setup
+    now = timezone.now()
+
+    # Cria outro evento do mesmo organizador.
+    other_event = Event.objects.create(
+        title="Segundo Evento de Teste",
+        description="Outro evento",
+        event_type="Palestra",
+        location="Campus Cedro",
+        starts_at=now + timedelta(hours=2),
+        ends_at=now + timedelta(days=2),
+        registration_opens_at=now - timedelta(days=1),
+        registration_closes_at=now + timedelta(minutes=30),
+        capacity=10,
+        cover="events/second.png",
+        organizer=data["organizer"],
+        created_by=data["organizer"],
+    )
+
+    other_registration = Registration.objects.create(
+        event=other_event,
+        user=data["other_participant"],
+    )
+
+    # Registra frequências nos dois eventos.
+    own_attendance = EventAttendance.objects.create(
+        registration=data["registration"],
+        present=True,
+        recorded_by=data["organizer"],
+    )
+
+    other_attendance = EventAttendance.objects.create(
+        registration=other_registration,
+        present=True,
+        recorded_by=data["organizer"],
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=data["organizer"])
+
+    response = client.get(
+        f"/api/v1/frequencias-eventos/?event={data['event'].pk}"
+    )
+
+    assert response.status_code == 200, response.data
+
+    results = response.data.get("results", response.data)
+    returned_ids = {item["id"] for item in results}
+
+    assert str(own_attendance.pk) in returned_ids
+    assert str(other_attendance.pk) not in returned_ids
+
+
+@pytest.mark.django_db
+def test_subevent_attendance_list_filters_by_event(attendance_setup):
+    data = attendance_setup
+    now = timezone.now()
+
+    # Cria outro evento do mesmo organizador.
+    other_event = Event.objects.create(
+        title="Segundo Evento de Atividades",
+        description="Outro evento",
+        event_type="Oficina",
+        location="Campus Cedro",
+        starts_at=now + timedelta(hours=2),
+        ends_at=now + timedelta(days=2),
+        registration_opens_at=now - timedelta(days=1),
+        registration_closes_at=now + timedelta(minutes=30),
+        capacity=10,
+        cover="events/second-activity.png",
+        organizer=data["organizer"],
+        created_by=data["organizer"],
+    )
+
+    other_subevent = Subevent.objects.create(
+        event=other_event,
+        title="Segunda Atividade",
+        description="Outra atividade",
+        location="Sala 2",
+        starts_at=now + timedelta(hours=3),
+        ends_at=now + timedelta(hours=4),
+        capacity=10,
+    )
+
+    other_registration = Registration.objects.create(
+        event=other_event,
+        user=data["other_participant"],
+    )
+
+    other_subevent_registration = SubeventRegistration.objects.create(
+        registration=other_registration,
+        subevent=other_subevent,
+    )
+
+    # Registra frequências nas atividades dos dois eventos.
+    own_attendance = SubeventAttendance.objects.create(
+        subevent_registration=data["subevent_registration"],
+        present=True,
+        recorded_by=data["organizer"],
+    )
+
+    other_attendance = SubeventAttendance.objects.create(
+        subevent_registration=other_subevent_registration,
+        present=True,
+        recorded_by=data["organizer"],
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=data["organizer"])
+
+    response = client.get(
+        f"/api/v1/frequencias-atividades/?event={data['event'].pk}"
+    )
+
+    assert response.status_code == 200, response.data
+
+    results = response.data.get("results", response.data)
+    returned_ids = {item["id"] for item in results}
+
+    assert str(own_attendance.pk) in returned_ids
+    assert str(other_attendance.pk) not in returned_ids
+
+
+@pytest.mark.django_db
+def test_admin_can_list_attendance_from_all_events(attendance_setup):
+    data = attendance_setup
+
+    admin = User.objects.create_user(
+        email="admin-attendance@example.com",
+        password="Strong12345!",
+        full_name="Administrador Teste",
+        role="admin",
+    )
+
+    # Cria um segundo evento, sob responsabilidade de outro organizador.
+    other_organizer = User.objects.create_user(
+        email="other-admin-event@example.com",
+        password="Strong12345!",
+        full_name="Outro Organizador",
+        role="organizer",
+        siape="SIAPE-ADMIN-EVENT",
+    )
+
+    now = timezone.now()
+    other_event = Event.objects.create(
+        title="Evento de Outro Organizador",
+        description="Descrição",
+        event_type="Palestra",
+        location="Campus Cedro",
+        starts_at=now + timedelta(hours=1),
+        ends_at=now + timedelta(days=1),
+        registration_opens_at=now - timedelta(days=1),
+        registration_closes_at=now + timedelta(minutes=30),
+        capacity=10,
+        cover="events/admin-test.png",
+        organizer=other_organizer,
+        created_by=other_organizer,
+    )
+
+    other_registration = Registration.objects.create(
+        event=other_event,
+        user=data["other_participant"],
+    )
+
+    # Registra frequências nos dois eventos.
+    own_attendance = EventAttendance.objects.create(
+        registration=data["registration"],
+        present=True,
+        recorded_by=data["organizer"],
+    )
+
+    other_attendance = EventAttendance.objects.create(
+        registration=other_registration,
+        present=True,
+        recorded_by=other_organizer,
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=admin)
+
+    response = client.get("/api/v1/frequencias-eventos/")
+
+    assert response.status_code == 200, response.data
+
+    results = response.data.get("results", response.data)
+    returned_ids = {item["id"] for item in results}
+
+    assert str(own_attendance.pk) in returned_ids
+    assert str(other_attendance.pk) in returned_ids
+
+
+@pytest.mark.django_db
+def test_admin_can_list_subevent_attendance_from_all_events(attendance_setup):
+    data = attendance_setup
+
+    admin = User.objects.create_user(
+        email="admin-subevent-attendance@example.com",
+        password="Strong12345!",
+        full_name="Administrador Teste",
+        role="admin",
+    )
+
+    # Cria outro evento sob responsabilidade de outro organizador.
+    other_organizer = User.objects.create_user(
+        email="other-subevent-organizer@example.com",
+        password="Strong12345!",
+        full_name="Outro Organizador",
+        role="organizer",
+        siape="SIAPE-SUBEVENT-ADMIN",
+    )
+
+    now = timezone.now()
+    other_event = Event.objects.create(
+        title="Outro Evento de Atividades",
+        description="Descrição",
+        event_type="Oficina",
+        location="Campus Cedro",
+        starts_at=now + timedelta(hours=1),
+        ends_at=now + timedelta(days=1),
+        registration_opens_at=now - timedelta(days=1),
+        registration_closes_at=now + timedelta(minutes=30),
+        capacity=10,
+        cover="events/admin-subevent-test.png",
+        organizer=other_organizer,
+        created_by=other_organizer,
+    )
+
+    other_subevent = Subevent.objects.create(
+        event=other_event,
+        title="Atividade de Outro Evento",
+        description="Descrição",
+        location="Sala 2",
+        starts_at=now + timedelta(hours=2),
+        ends_at=now + timedelta(hours=3),
+        capacity=10,
+    )
+
+    other_registration = Registration.objects.create(
+        event=other_event,
+        user=data["other_participant"],
+    )
+
+    other_subevent_registration = SubeventRegistration.objects.create(
+        registration=other_registration,
+        subevent=other_subevent,
+    )
+
+    # Registra frequências nas atividades dos dois eventos.
+    own_attendance = SubeventAttendance.objects.create(
+        subevent_registration=data["subevent_registration"],
+        present=True,
+        recorded_by=data["organizer"],
+    )
+
+    other_attendance = SubeventAttendance.objects.create(
+        subevent_registration=other_subevent_registration,
+        present=True,
+        recorded_by=other_organizer,
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=admin)
+
+    response = client.get("/api/v1/frequencias-atividades/")
+
+    assert response.status_code == 200, response.data
+
+    results = response.data.get("results", response.data)
+    returned_ids = {item["id"] for item in results}
+
+    assert str(own_attendance.pk) in returned_ids
+    assert str(other_attendance.pk) in returned_ids
+
+
+@pytest.mark.django_db
+def test_admin_can_download_attendance_sheet_from_any_event(attendance_setup):
+    data = attendance_setup
+
+    admin = User.objects.create_user(
+        email="admin-sheet-attendance@example.com",
+        password="Strong12345!",
+        full_name="Administrador Teste",
+        role="admin",
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=admin)
+
+    response = client.get(
+        f"/api/v1/listas-frequencia/{data['event'].pk}/"
+    )
+
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/pdf"
+
+
+@pytest.mark.django_db
+def test_admin_can_download_subevent_attendance_sheet_from_any_event(attendance_setup):
+    data = attendance_setup
+
+    admin = User.objects.create_user(
+        email="admin-subevent-sheet@example.com",
+        password="Strong12345!",
+        full_name="Administrador Teste",
+        role="admin",
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=admin)
+
+    response = client.get(
+        f"/api/v1/listas-frequencia/atividades/{data['subevent'].pk}/"
+    )
+
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/pdf"

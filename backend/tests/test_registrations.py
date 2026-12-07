@@ -211,7 +211,7 @@ def test_admin_can_enroll_even_when_responsible_for_event(setup_event):
 
 
 @pytest.mark.django_db
-def test_admin_registration_list_is_limited_to_own_and_responsible_events(setup_event):
+def test_admin_registration_list_shows_all_events(setup_event):
     organizer, participant, event = setup_event
 
     admin = User.objects.create_superuser(
@@ -258,7 +258,7 @@ def test_admin_registration_list_is_limited_to_own_and_responsible_events(setup_
     }
 
     assert str(propria_inscricao.pk) in ids
-    assert str(inscricao_alheia.pk) not in ids
+    assert str(inscricao_alheia.pk) in ids
 
 
 @pytest.mark.django_db
@@ -733,3 +733,108 @@ def test_mine_endpoint_only_returns_authenticated_users_registrations(setup_even
 
     assert str(own_registration.pk) in ids
     assert len(ids) == 1
+
+
+
+
+@pytest.mark.django_db
+def test_registration_list_filters_by_event(setup_event):
+    organizer, participant, event = setup_event
+
+    other_event = Event.objects.create(
+        title='Segundo Evento',
+        description='Outro evento de teste',
+        event_type='Palestra',
+        location='Campus Cedro',
+        starts_at=event.starts_at,
+        ends_at=event.ends_at,
+        registration_opens_at=event.registration_opens_at,
+        registration_closes_at=event.registration_closes_at,
+        capacity=5,
+        cover='events/second.png',
+        organizer=organizer,
+        created_by=organizer,
+    )
+
+    own_registration = Registration.objects.create(
+        event=event,
+        user=participant,
+    )
+
+    other_registration = Registration.objects.create(
+        event=other_event,
+        user=participant,
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=organizer)
+
+    response = client.get(
+        f'/api/v1/inscricoes/?event={event.pk}'
+    )
+
+    assert response.status_code == 200, response.data
+
+    results = response.data.get('results', response.data)
+    returned_ids = {item['id'] for item in results}
+
+    assert str(own_registration.pk) in returned_ids
+    assert str(other_registration.pk) not in returned_ids
+
+
+@pytest.mark.django_db
+def test_subevent_registration_list_filters_by_event(setup_event):
+    organizer, participant, event = setup_event
+
+    other_event = Event.objects.create(
+        title='Segundo Evento de Atividades',
+        description='Outro evento de teste',
+        event_type='Oficina',
+        location='Campus Cedro',
+        starts_at=event.starts_at,
+        ends_at=event.ends_at,
+        registration_opens_at=event.registration_opens_at,
+        registration_closes_at=event.registration_closes_at,
+        capacity=5,
+        cover='events/second-activity.png',
+        organizer=organizer,
+        created_by=organizer,
+    )
+
+    own_subevent = criar_atividade(event, 'A')
+    other_subevent = criar_atividade(other_event, 'B')
+
+    own_registration = Registration.objects.create(
+        event=event,
+        user=participant,
+    )
+
+    other_registration = Registration.objects.create(
+        event=other_event,
+        user=participant,
+    )
+
+    own_subevent_registration = SubeventRegistration.objects.create(
+        registration=own_registration,
+        subevent=own_subevent,
+    )
+
+    other_subevent_registration = SubeventRegistration.objects.create(
+        registration=other_registration,
+        subevent=other_subevent,
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=organizer)
+
+    response = client.get(
+        f'/api/v1/inscricoes-atividades/?event={event.pk}'
+    )
+
+    assert response.status_code == 200, response.data
+
+    results = response.data.get('results', response.data)
+    returned_ids = {item['id'] for item in results}
+
+    assert str(own_subevent_registration.pk) in returned_ids
+    assert str(other_subevent_registration.pk) not in returned_ids

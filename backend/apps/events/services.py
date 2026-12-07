@@ -12,6 +12,73 @@ from apps.events.models import Event
 from apps.registrations.models import SubeventRegistration
 
 
+def calculate_workload_minutes(parent):
+    """
+    Calcula os minutos das sessões de um evento ou atividade.
+
+    Considera somente os intervalos dentro do período do responsável
+    e evita contar sessões sobrepostas mais de uma vez.
+    """
+    inicio_periodo = parent.starts_at
+    fim_periodo = parent.ends_at
+    intervalos = []
+
+    for sessao in parent.sessions.all():
+        inicio = max(sessao.starts_at, inicio_periodo)
+        fim = min(sessao.ends_at, fim_periodo)
+
+        if inicio < fim:
+            intervalos.append((inicio, fim))
+
+    if not intervalos:
+        return 0
+
+    intervalos.sort(key=lambda intervalo: intervalo[0])
+
+    inicio_atual, fim_atual = intervalos[0]
+    segundos_totais = 0
+
+    for inicio, fim in intervalos[1:]:
+        if inicio <= fim_atual:
+            fim_atual = max(fim_atual, fim)
+        else:
+            segundos_totais += (
+                fim_atual - inicio_atual
+            ).total_seconds()
+
+            inicio_atual = inicio
+            fim_atual = fim
+
+    segundos_totais += (
+        fim_atual - inicio_atual
+    ).total_seconds()
+
+    return int(segundos_totais // 60)
+
+
+def calculate_subevent_workload_minutes(subevent):
+    """Calcula a carga horária de uma atividade em minutos."""
+    return calculate_workload_minutes(subevent)
+
+
+def calculate_event_workload_minutes(event):
+    """
+    Calcula a carga horária total do evento em minutos.
+
+    Se o evento possuir atividades, soma a carga horária de todas elas.
+    Caso contrário, considera as sessões diretamente vinculadas ao evento.
+    """
+    subevents = event.subevents.all()
+
+    if subevents.exists():
+        return sum(
+            calculate_subevent_workload_minutes(subevent)
+            for subevent in subevents
+        )
+
+    return calculate_workload_minutes(event)
+
+
 def may_manage(user, event):
     """Verifica se o usuário pode gerenciar o evento."""
     return bool(

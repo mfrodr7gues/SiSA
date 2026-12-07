@@ -4,7 +4,7 @@
 
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.utils import timezone
 
 from rest_framework import viewsets
@@ -130,7 +130,13 @@ class EventViewSet(viewsets.ModelViewSet):
     queryset = (
         Event.objects
         .select_related('organizer', 'created_by')
-        .all()
+        .annotate(
+            registrations_count=Count(
+                'registrations',
+                filter=Q(registrations__status='active'),
+                distinct=True,
+            )
+        )
         .order_by('-created_at')
     )
 
@@ -418,7 +424,20 @@ class EventViewSet(viewsets.ModelViewSet):
     ),
 )
 class SubeventViewSet(viewsets.ModelViewSet):
-    queryset = Subevent.objects.select_related('event').all()
+    queryset = (
+        Subevent.objects
+        .select_related('event')
+        .annotate(
+            registrations_count=Count(
+                'registrations__registration__user',
+                filter=Q(
+                    registrations__status='active',
+                    registrations__registration__status='active',
+                ),
+                distinct=True,
+            )
+        )
+    )
     serializer_class = SubeventSerializer
 
     def get_queryset(self):
@@ -635,13 +654,36 @@ class SessionViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = self.queryset.all()
+        params = self.request.query_params
 
         if self.queryset.model is EventSession:
-            return qs.filter(event__deleted_at__isnull=True)
+            qs = qs.filter(event__deleted_at__isnull=True)
 
-        return qs.filter(
+            # Aceita os parâmetros event e event_id.
+            event_id = (
+                params.get('event')
+                or params.get('event_id')
+            )
+
+            if event_id:
+                qs = qs.filter(event_id=event_id)
+
+            return qs
+
+        qs = qs.filter(
             subevent__event__deleted_at__isnull=True
         )
+
+        # Aceita os parâmetros subevent e subevent_id.
+        subevent_id = (
+            params.get('subevent')
+            or params.get('subevent_id')
+        )
+
+        if subevent_id:
+            qs = qs.filter(subevent_id=subevent_id)
+
+        return qs
 
     def get_parent(self, obj):
         if isinstance(obj, EventSession):

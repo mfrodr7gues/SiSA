@@ -45,6 +45,9 @@ from .serializers import (
     ConfirmEmailSerializer,
 )
 
+import logging
+logger = logging.getLogger(__name__)
+
 
 RESPOSTA_RECUPERACAO = {
     'detail': 'Se a conta existir, enviaremos um código de recuperação.'
@@ -681,6 +684,9 @@ class ChangeEmailView(APIView):
                 )
 
         except Exception:
+            logger.exception(
+                'Erro ao solicitar alteração de e-mail.'
+            )
             return Response(
                 {
                     'detail': (

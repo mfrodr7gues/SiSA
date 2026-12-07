@@ -9,6 +9,19 @@ from .models import Registration, SubeventRegistration, RegistrationHistory
 class SubeventRegistrationSerializer(serializers.ModelSerializer):
     """Representação da inscrição de um participante em uma atividade."""
 
+    participant_name = serializers.CharField(
+        source='registration.user.full_name',
+        read_only=True,
+    )
+    participant_email = serializers.EmailField(
+        source='registration.user.email',
+        read_only=True,
+    )
+    participant_photo = serializers.ImageField(
+        source='registration.user.photo',
+        read_only=True,
+    )
+
     subevent_title = serializers.CharField(
         source='subevent.title',
         read_only=True,
@@ -22,6 +35,9 @@ class SubeventRegistrationSerializer(serializers.ModelSerializer):
             'registration',
             'subevent',
             'subevent_title',
+            'participant_name',
+            'participant_email',
+            'participant_photo',
             'status',
             'registered_at',
             'cancelled_at',
@@ -53,6 +69,19 @@ class SubeventRegistrationSerializer(serializers.ModelSerializer):
 class RegistrationSerializer(serializers.ModelSerializer):
     """Representação da inscrição de um participante em um evento."""
 
+    participant_name = serializers.CharField(
+        source='user.full_name',
+        read_only=True,
+    )
+    participant_email = serializers.EmailField(
+        source='user.email',
+        read_only=True,
+    )
+    participant_photo = serializers.ImageField(
+        source='user.photo',
+        read_only=True,
+    )
+
     subevent_registrations = SubeventRegistrationSerializer(
         many=True,
         read_only=True,
@@ -69,6 +98,9 @@ class RegistrationSerializer(serializers.ModelSerializer):
         fields = [
             'id',
             'user',
+            'participant_name',
+            'participant_email',
+            'participant_photo',
             'event',
             'event_title',
             'status',

@@ -75,6 +75,7 @@ class CertificateVerifySuccessSerializer(serializers.ModelSerializer):
             'activity_starts_at',
             'activity_ends_at',
             'institution',
+            'issued_at',
         ]
         read_only_fields = fields
         extra_kwargs = {
@@ -98,6 +99,9 @@ class CertificateVerifySuccessSerializer(serializers.ModelSerializer):
             },
             'institution': {
                 'help_text': 'Instituição responsável pela emissão do certificado.',
+            },
+            'issued_at': {
+                'help_text': 'Data e horário de emissão do certificado.',
             },
         }
 

@@ -123,6 +123,22 @@ class Subevent(UUIDModel):
             ),
         ]
 
+    @property
+    def status(self):
+        """Retorna a situação atual da atividade conforme suas datas."""
+        now = timezone.now()
+
+        if self.cancelled_at:
+            return 'cancelado'
+
+        if now >= self.ends_at:
+            return 'encerrado'
+
+        if now >= self.starts_at:
+            return 'em_andamento'
+
+        return 'em_breve'
+
     def __str__(self):
         return self.title
 

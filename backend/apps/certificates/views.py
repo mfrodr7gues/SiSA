@@ -7,6 +7,7 @@ from django.http import FileResponse, Http404
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.renderers import BaseRenderer
 from rest_framework.response import Response
 
 from drf_spectacular.utils import (
@@ -22,6 +23,17 @@ from .serializers import (
     CertificateVerifySuccessSerializer,
     CertificateVerifyNotFoundSerializer,
 )
+
+
+class PDFRenderer(BaseRenderer):
+    """Reconhece requisições que solicitam arquivos PDF."""
+
+    media_type = 'application/pdf'
+    format = 'pdf'
+    charset = None
+
+    def render(self, data, accepted_media_type=None, renderer_context=None):
+        return data
 
 
 @extend_schema_view(
@@ -74,7 +86,12 @@ class CertificateViewSet(viewsets.ReadOnlyModelViewSet):
         },
         tags=['Certificados'],
     )
-    @action(detail=True, methods=['get'], url_path='baixar')
+    @action(
+        detail=True,
+        methods=['get'],
+        url_path='baixar',
+        renderer_classes=[PDFRenderer],
+    )
     def download(self, request, pk=None):
         certificate = self.get_object()
 

@@ -2,6 +2,7 @@
 """Operações restritas a administradores, incluindo aprovação e auditoria."""
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
 
@@ -10,6 +11,7 @@ from rest_framework.views import APIView
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.exceptions import ValidationError
+from rest_framework.renderers import BaseRenderer
 
 from drf_spectacular.utils import (
     extend_schema,
@@ -22,7 +24,12 @@ from drf_spectacular.utils import (
 
 from apps.common import IsAdmin
 from apps.accounts.models import User, OrganizerRequest
-from apps.accounts.serializers import UserSerializer, OrganizerRequestSerializer
+from apps.accounts.serializers import (
+    UserSerializer,
+    OrganizerRequestSerializer,
+    normalize_email,
+    normalize_siape,
+)
 from apps.events.models import Event
 from apps.events.services import validate_event_organizer
 from apps.registrations.models import Registration
@@ -47,8 +54,8 @@ from .reports import (
         summary='Listar usuários',
         description=(
             'Lista os usuários cadastrados no sistema, ordenados pela data '
-            'de cadastro. Permite filtrar pelo nome ou e-mail usando o '
-            'parâmetro search.'
+            'de cadastro. Permite filtrar por nome ou e-mail, perfil e '
+            'situação da conta.'
         ),
         parameters=[
             OpenApiParameter(
@@ -56,6 +63,19 @@ from .reports import (
                 type=OpenApiTypes.STR,
                 location=OpenApiParameter.QUERY,
                 description='Busca por nome completo ou e-mail.',
+            ),
+            OpenApiParameter(
+                name='role',
+                type=OpenApiTypes.STR,
+                location=OpenApiParameter.QUERY,
+                enum=['organizer', 'participant', 'admin'],
+                description='Filtra pelo perfil do usuário.',
+            ),
+            OpenApiParameter(
+                name='is_active',
+                type=OpenApiTypes.BOOL,
+                location=OpenApiParameter.QUERY,
+                description='Filtra contas ativas ou inativas.',
             ),
         ],
         responses={
@@ -88,11 +108,39 @@ class AdminUserViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        search = self.request.query_params.get('search')
+        params = self.request.query_params
+
+        # Filtra pelo perfil do usuário.
+        role = params.get('role')
+
+        if role:
+            if role not in ('organizer', 'participant', 'admin'):
+                raise ValidationError({
+                    'role': 'Informe organizer, participant ou admin.'
+                })
+
+            qs = qs.filter(role=role)
+
+        # Filtra pela situação da conta.
+        is_active = params.get('is_active')
+
+        if is_active is not None:
+            valor = is_active.strip().lower()
+
+            if valor not in ('true', 'false'):
+                raise ValidationError({
+                    'is_active': 'Informe true ou false.'
+                })
+
+            qs = qs.filter(is_active=(valor == 'true'))
+
+        # Pesquisa por nome completo ou e-mail.
+        search = params.get('search', '').strip()
 
         if search:
-            qs = qs.filter(full_name__icontains=search) | qs.filter(
-                email__icontains=search
+            qs = qs.filter(
+                Q(full_name__icontains=search)
+                | Q(email__icontains=search)
             )
 
         return qs
@@ -183,17 +231,28 @@ class AdminUserViewSet(viewsets.ReadOnlyModelViewSet):
     @extend_schema(
         summary='Alterar perfil de usuário',
         description=(
-            'Altera o perfil de um organizador ou administrador para '
-            'administrador ou participante. Não permite alterar o próprio '
-            'perfil. Antes de transformar um organizador em participante '
-            'ou administrador, é necessário transferir seus eventos futuros '
-            'ou em andamento.'
+            'Permite ao administrador alterar diretamente o perfil de '
+            'qualquer usuário para participante, organizador ou '
+            'administrador. Para promover a organizador, exige SIAPE e '
+            'e-mail institucional. Essa operação não cria solicitação '
+            'de aprovação. Antes de retirar de um organizador ou '
+            'administrador a possibilidade de ser responsável por eventos, '
+            'é necessário transferir seus eventos futuros ou em andamento.'
         ),
         request=inline_serializer(
             name='AdminChangeUserRoleRequest',
             fields={
                 'role': serializers.ChoiceField(
-                    choices=['admin', 'participant']
+                    choices=['admin', 'participant', 'organizer']
+                ),
+                'siape': serializers.CharField(
+                    required=False,
+                    allow_blank=True,
+                    max_length=30,
+                ),
+                'institutional_email': serializers.EmailField(
+                    required=False,
+                    allow_blank=True,
                 ),
             },
         ),
@@ -209,77 +268,151 @@ class AdminUserViewSet(viewsets.ReadOnlyModelViewSet):
                 description='Perfil atualizado.',
             ),
             400: OpenApiResponse(
-                description='Perfil inválido ou operação não permitida.'
+                description='Dados inválidos ou operação não permitida.'
             ),
         },
         tags=['Administração - Usuários'],
     )
     @action(detail=True, methods=['post'], url_path='alterar-perfil')
     def change_role(self, request, pk=None):
-        """Altera o perfil de um organizador ou administrador."""
+        """Altera diretamente o perfil de qualquer usuário."""
         target_role = request.data.get('role')
 
-        if target_role not in ('admin', 'participant'):
+        if target_role not in ('admin', 'participant', 'organizer'):
             raise ValidationError({
-                'role': 'Informe admin ou participant.'
+                'role': 'Informe organizer, admin ou participant.'
             })
 
-        with transaction.atomic():
-            user = User.objects.select_for_update().get(
-                pk=self.get_object().pk
-            )
-
-            if user.role not in ('organizer', 'admin'):
-                raise ValidationError(
-                    'Somente organizadores e administradores podem '
-                    'ter o perfil alterado por esta operação.'
+        try:
+            with transaction.atomic():
+                user = User.objects.select_for_update().get(
+                    pk=self.get_object().pk
                 )
 
-            if user.pk == request.user.pk:
-                raise ValidationError(
-                    'Não é permitido alterar o próprio perfil.'
+                if user.pk == request.user.pk:
+                    raise ValidationError(
+                        'Não é permitido alterar o próprio perfil.'
+                    )
+
+                old_role = user.role
+
+                fields_to_update = ['role']
+
+                # Promoção direta para organizador.
+                if target_role == 'organizer':
+                    siape = serializers.CharField(
+                        max_length=30,
+                        allow_blank=True,
+                        trim_whitespace=True,
+                    ).run_validation(
+                        request.data.get('siape', '')
+                    )
+
+                    institutional_email = serializers.EmailField(
+                        allow_blank=True,
+                    ).run_validation(
+                        request.data.get('institutional_email', '')
+                    )
+
+                    siape = normalize_siape(siape)
+                    institutional_email = normalize_email(
+                        institutional_email
+                    )
+
+                    if not siape or not institutional_email:
+                        raise ValidationError({
+                            'detail': (
+                                'SIAPE e e-mail institucional são '
+                                'obrigatórios para o perfil de organizador.'
+                            )
+                        })
+
+                    # Verifica se o SIAPE pertence a outra conta.
+                    if User.objects.filter(
+                        siape=siape
+                    ).exclude(pk=user.pk).exists():
+                        raise ValidationError({
+                            'siape': 'SIAPE já utilizado por outro usuário.'
+                        })
+
+                    # Verifica solicitações pendentes ou aprovadas
+                    # pertencentes a outras contas.
+                    if OrganizerRequest.objects.filter(
+                        siape=siape,
+                        status__in=['pending', 'approved'],
+                    ).exclude(user=user).exists():
+                        raise ValidationError({
+                            'siape': (
+                                'SIAPE já utilizado em outra solicitação.'
+                            )
+                        })
+
+                    # Verifica se o e-mail institucional pertence
+                    # a outra conta.
+                    if User.objects.filter(
+                        institutional_email__iexact=institutional_email
+                    ).exclude(pk=user.pk).exclude(
+                        institutional_email=''
+                    ).exists():
+                        raise ValidationError({
+                            'institutional_email': (
+                                'E-mail institucional já utilizado.'
+                            )
+                        })
+
+                    # Não permite utilizar e-mail reservado por
+                    # outra solicitação pendente.
+                    if OrganizerRequest.objects.filter(
+                        institutional_email__iexact=institutional_email,
+                        status='pending',
+                    ).exclude(user=user).exists():
+                        raise ValidationError({
+                            'institutional_email': (
+                                'E-mail institucional reservado por '
+                                'outra solicitação pendente.'
+                            )
+                        })
+
+                    user.siape = siape
+                    user.institutional_email = institutional_email
+
+                    fields_to_update.extend([
+                        'siape',
+                        'institutional_email',
+                    ])
+
+                # Ao transformar em participante, remove os dados
+                # institucionais do perfil de organizador.
+                elif target_role == 'participant':
+                    user.siape = None
+                    user.institutional_email = ''
+
+                    fields_to_update.extend([
+                        'siape',
+                        'institutional_email',
+                    ])
+
+                # Ao transformar em administrador, mantém os dados
+                # institucionais existentes, se houver.
+
+                user.role = target_role
+                user.save(update_fields=fields_to_update)
+
+                audit(
+                    request.user,
+                    'user_role_changed',
+                    user,
+                    before={'role': old_role},
+                    after={'role': target_role},
                 )
 
-            active_events = user.organized_events.filter(
-                deleted_at__isnull=True,
-                cancelled_at__isnull=True,
-                ends_at__gt=timezone.now(),
-            )
-
-            if active_events.exists():
-                raise ValidationError({
-                    'detail': (
-                        'Transfira a responsabilidade de todos os eventos '
-                        'futuros/em andamento antes de alterar o perfil '
-                        'do organizador.'
-                    ),
-                    'eventos_para_transferir': list(
-                        active_events.values_list('id', flat=True)
-                    ),
-                })
-
-            old_role = user.role
-            user.role = target_role
-
-            fields_to_update = ['role']
-
-            if target_role == 'participant':
-                user.siape = None
-                user.institutional_email = ''
-                fields_to_update.extend([
-                    'siape',
-                    'institutional_email',
-                ])
-
-            user.save(update_fields=fields_to_update)
-
-            audit(
-                request.user,
-                'user_role_changed',
-                user,
-                before={'role': old_role},
-                after={'role': target_role},
-            )
+        except IntegrityError:
+            raise ValidationError({
+                'detail': (
+                    'SIAPE ou e-mail institucional já utilizado. '
+                    'Verifique os dados informados.'
+                )
+            })
 
         return Response({
             'detail': 'Perfil atualizado.',
@@ -395,6 +528,18 @@ class OrganizerRequestViewSet(viewsets.ReadOnlyModelViewSet):
         .all()
         .order_by('-requested_at')
     )
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+
+        # Filtra as solicitações na listagem pelo status informado.
+        if self.action == 'list':
+            status = self.request.query_params.get('status')
+
+            if status:
+                queryset = queryset.filter(status=status)
+
+        return queryset
 
     @extend_schema(
         summary='Aprovar solicitação de organizador',
@@ -686,6 +831,10 @@ class DashboardView(APIView):
                 'organizadores': usuarios.filter(
                     role='organizer'
                 ).count(),
+                'organizadores_ativos': usuarios.filter(
+                    role='organizer',
+                    is_active=True
+                ).count(),
                 'administradores': usuarios.filter(
                     role='admin'
                 ).count(),
@@ -732,7 +881,7 @@ class DashboardView(APIView):
         responses={
             200: OpenApiResponse(
                 response=AuditLogSerializer,
-                description='Dados do registro de auditoria.',
+                description='Dados de um registro de auditoria.',
             ),
             404: OpenApiResponse(
                 description='Registro de auditoria não encontrado.',
@@ -747,8 +896,20 @@ class AuditViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = AuditLog.objects.all()
 
 
+class PDFRenderer(BaseRenderer):
+    """Permite que as Views de exportação aceitem requisições de PDF."""
+
+    media_type = 'application/pdf'
+    format = 'pdf'
+    charset = None
+
+    def render(self, data, accepted_media_type=None, renderer_context=None):
+        return data
+
+
 class RelatorioParticipantesView(APIView):
     permission_classes = [IsAdmin]
+    renderer_classes = [PDFRenderer]
 
     @extend_schema(
         summary='Exportar relatório de participantes',
@@ -776,6 +937,7 @@ class RelatorioParticipantesView(APIView):
 
 class RelatorioEventosView(APIView):
     permission_classes = [IsAdmin]
+    renderer_classes = [PDFRenderer]
 
     @extend_schema(
         operation_id='administracao_relatorio_eventos_resumo',
@@ -805,6 +967,7 @@ class RelatorioEventosView(APIView):
 
 class RelatorioEventoDetalhadoView(APIView):
     permission_classes = [IsAdmin]
+    renderer_classes = [PDFRenderer]
 
     @extend_schema(
         operation_id='administracao_relatorio_evento_detalhado',
