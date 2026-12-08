@@ -8,7 +8,7 @@
     "paths": {
         "/api/v1/administracao/eventos/{id}/responsavel/": {
             "patch": {
-                "operationId": "v1_administracao_eventos_responsavel_partial_update",
+                "operationId": "api_v1_administracao_eventos_responsavel_partial_update",
                 "description": "Altera o organizador responsável por um evento futuro ou em andamento. O novo responsável deve ser um organizador ou administrador ativo e aprovado. A operação é registrada na auditoria.",
                 "summary": "Transferir responsabilidade de evento",
                 "parameters": [
@@ -71,7 +71,7 @@
         },
         "/api/v1/administracao/painel/": {
             "get": {
-                "operationId": "v1_administracao_painel_retrieve",
+                "operationId": "api_v1_administracao_painel_retrieve",
                 "description": "Retorna indicadores gerais do sistema: quantidade de usuários por perfil e situação, eventos por situação, inscrições, solicitações pendentes de organizador e certificados emitidos.",
                 "summary": "Consultar painel administrativo",
                 "tags": [
@@ -98,7 +98,7 @@
         },
         "/api/v1/administracao/registros-auditoria/": {
             "get": {
-                "operationId": "v1_administracao_registros_auditoria_list",
+                "operationId": "api_v1_administracao_registros_auditoria_list",
                 "description": "Lista os registros de auditoria das operações administrativas.",
                 "summary": "Listar registros de auditoria",
                 "parameters": [
@@ -136,7 +136,7 @@
         },
         "/api/v1/administracao/registros-auditoria/{id}/": {
             "get": {
-                "operationId": "v1_administracao_registros_auditoria_retrieve",
+                "operationId": "api_v1_administracao_registros_auditoria_retrieve",
                 "description": "Retorna os detalhes de um registro de auditoria.",
                 "summary": "Consultar registro de auditoria",
                 "parameters": [
@@ -248,7 +248,7 @@
         },
         "/api/v1/administracao/relatorios/participantes/": {
             "get": {
-                "operationId": "v1_administracao_relatorios_participantes_retrieve",
+                "operationId": "api_v1_administracao_relatorios_participantes_retrieve",
                 "description": "Gera um arquivo PDF com os participantes cadastrados e suas inscrições em eventos.",
                 "summary": "Exportar relatório de participantes",
                 "tags": [
@@ -276,7 +276,7 @@
         },
         "/api/v1/administracao/solicitacoes-organizador/": {
             "get": {
-                "operationId": "v1_administracao_solicitacoes_organizador_list",
+                "operationId": "api_v1_administracao_solicitacoes_organizador_list",
                 "description": "Lista as solicitações de cadastro como organizador, incluindo os dados do usuário solicitante e do administrador responsável pela análise, quando houver.",
                 "summary": "Listar solicitações de organizador",
                 "parameters": [
@@ -314,7 +314,7 @@
         },
         "/api/v1/administracao/solicitacoes-organizador/{id}/": {
             "get": {
-                "operationId": "v1_administracao_solicitacoes_organizador_retrieve",
+                "operationId": "api_v1_administracao_solicitacoes_organizador_retrieve",
                 "description": "Retorna os dados de uma solicitação de organizador.",
                 "summary": "Consultar solicitação de organizador",
                 "parameters": [
@@ -356,7 +356,7 @@
         },
         "/api/v1/administracao/solicitacoes-organizador/{id}/aprovar/": {
             "post": {
-                "operationId": "v1_administracao_solicitacoes_organizador_aprovar_create",
+                "operationId": "api_v1_administracao_solicitacoes_organizador_aprovar_create",
                 "description": "Aprova uma solicitação pendente e altera o perfil do usuário para organizador. Verifica se o usuário está ativo e se o SIAPE e o e-mail institucional ainda estão disponíveis.",
                 "summary": "Aprovar solicitação de organizador",
                 "parameters": [
@@ -398,7 +398,7 @@
         },
         "/api/v1/administracao/solicitacoes-organizador/{id}/rejeitar/": {
             "post": {
-                "operationId": "v1_administracao_solicitacoes_organizador_rejeitar_create",
+                "operationId": "api_v1_administracao_solicitacoes_organizador_rejeitar_create",
                 "description": "Rejeita uma solicitação pendente, registrando a justificativa, o administrador responsável e a data da análise.",
                 "summary": "Rejeitar solicitação de organizador",
                 "parameters": [
@@ -459,7 +459,7 @@
         },
         "/api/v1/administracao/usuarios/": {
             "get": {
-                "operationId": "v1_administracao_usuarios_list",
+                "operationId": "api_v1_administracao_usuarios_list",
                 "description": "Lista os usuários cadastrados no sistema, ordenados pela data de cadastro. Permite filtrar por nome ou e-mail, perfil e situação da conta.",
                 "summary": "Listar usuários",
                 "parameters": [
@@ -526,7 +526,7 @@
         },
         "/api/v1/administracao/usuarios/{id}/": {
             "get": {
-                "operationId": "v1_administracao_usuarios_retrieve",
+                "operationId": "api_v1_administracao_usuarios_retrieve",
                 "description": "Retorna os dados de um usuário cadastrado.",
                 "summary": "Consultar usuário",
                 "parameters": [
@@ -568,8 +568,8 @@
         },
         "/api/v1/administracao/usuarios/{id}/alterar-perfil/": {
             "post": {
-                "operationId": "v1_administracao_usuarios_alterar_perfil_create",
-                "description": "Altera o perfil de um organizador ou administrador para administrador ou participante. Não permite alterar o próprio perfil. Antes de transformar um organizador em participante ou administrador, é necessário transferir seus eventos futuros ou em andamento.",
+                "operationId": "api_v1_administracao_usuarios_alterar_perfil_create",
+                "description": "Permite ao administrador alterar diretamente o perfil de qualquer usuário para participante, organizador ou administrador. Para promover a organizador, exige SIAPE e e-mail institucional. Essa operação não cria solicitação de aprovação. Antes de retirar de um organizador ou administrador a possibilidade de ser responsável por eventos, é necessário transferir seus eventos futuros ou em andamento.",
                 "summary": "Alterar perfil de usuário",
                 "parameters": [
                     {
@@ -623,14 +623,14 @@
                         "description": "Perfil atualizado."
                     },
                     "400": {
-                        "description": "Perfil inválido ou operação não permitida."
+                        "description": "Dados inválidos ou operação não permitida."
                     }
                 }
             }
         },
         "/api/v1/administracao/usuarios/{id}/ativar/": {
             "post": {
-                "operationId": "v1_administracao_usuarios_ativar_create",
+                "operationId": "api_v1_administracao_usuarios_ativar_create",
                 "description": "Ativa a conta de um usuário e registra a operação na auditoria.",
                 "summary": "Ativar usuário",
                 "parameters": [
@@ -672,7 +672,7 @@
         },
         "/api/v1/administracao/usuarios/{id}/inativar/": {
             "post": {
-                "operationId": "v1_administracao_usuarios_inativar_create",
+                "operationId": "api_v1_administracao_usuarios_inativar_create",
                 "description": "Inativa a conta de um usuário. Não permite que o administrador inative a própria conta. A operação é registrada na auditoria.",
                 "summary": "Inativar usuário",
                 "parameters": [
@@ -714,7 +714,7 @@
         },
         "/api/v1/administracao/usuarios/{id}/revogar-perfil-organizador/": {
             "post": {
-                "operationId": "v1_administracao_usuarios_revogar_perfil_organizador_create",
+                "operationId": "api_v1_administracao_usuarios_revogar_perfil_organizador_create",
                 "description": "Transforma um organizador em participante. A operação só é permitida quando não existem eventos futuros ou em andamento sob sua responsabilidade.",
                 "summary": "Revogar perfil de organizador",
                 "parameters": [
@@ -756,7 +756,7 @@
         },
         "/api/v1/atividades/": {
             "get": {
-                "operationId": "v1_atividades_list",
+                "operationId": "api_v1_atividades_list",
                 "description": "Lista as atividades vinculadas aos eventos que não foram excluídos logicamente. Pode filtrar as atividades pelo identificador do evento.",
                 "summary": "Listar atividades",
                 "parameters": [
@@ -801,7 +801,7 @@
                 }
             },
             "post": {
-                "operationId": "v1_atividades_create",
+                "operationId": "api_v1_atividades_create",
                 "description": "Cria uma atividade vinculada a um evento. É necessário ter permissão para gerenciar o evento informado.",
                 "summary": "Criar atividade",
                 "tags": [
@@ -848,7 +848,7 @@
         },
         "/api/v1/atividades/{id}/": {
             "get": {
-                "operationId": "v1_atividades_retrieve",
+                "operationId": "api_v1_atividades_retrieve",
                 "description": "Retorna os dados de uma atividade específica.",
                 "summary": "Consultar atividade",
                 "parameters": [
@@ -886,7 +886,7 @@
                 }
             },
             "put": {
-                "operationId": "v1_atividades_update",
+                "operationId": "api_v1_atividades_update",
                 "description": "Atualiza os dados de uma atividade. É necessário ter permissão para gerenciar o evento ao qual ela pertence.",
                 "summary": "Atualizar atividade",
                 "parameters": [
@@ -943,7 +943,7 @@
                 }
             },
             "patch": {
-                "operationId": "v1_atividades_partial_update",
+                "operationId": "api_v1_atividades_partial_update",
                 "description": "Atualiza parcialmente os dados de uma atividade. É necessário ter permissão para gerenciar o evento ao qual ela pertence.",
                 "summary": "Atualizar parcialmente atividade",
                 "parameters": [
@@ -999,7 +999,7 @@
                 }
             },
             "delete": {
-                "operationId": "v1_atividades_destroy",
+                "operationId": "api_v1_atividades_destroy",
                 "description": "Exclui uma atividade sem inscrições ou sessões associadas. Atividades encerradas ou canceladas, assim como atividades vinculadas a eventos encerrados ou cancelados, não podem ser excluídas.",
                 "summary": "Excluir atividade",
                 "parameters": [
@@ -1031,7 +1031,7 @@
         },
         "/api/v1/atividades/{id}/cancelar/": {
             "post": {
-                "operationId": "v1_atividades_cancelar_create",
+                "operationId": "api_v1_atividades_cancelar_create",
                 "description": "Cancela uma atividade que ainda não foi finalizada e encerra suas inscrições ativas, registrando o histórico da operação. Não é permitido cancelar atividades excluídas, encerradas ou vinculadas a eventos cancelados ou finalizados.",
                 "summary": "Cancelar atividade",
                 "parameters": [
@@ -1070,7 +1070,7 @@
         },
         "/api/v1/certificados/": {
             "get": {
-                "operationId": "v1_certificados_list",
+                "operationId": "api_v1_certificados_list",
                 "description": "Retorna os certificados pertencentes ao participante autenticado, ordenados do mais recente para o mais antigo. Requer autenticação.",
                 "summary": "Listar meus certificados",
                 "parameters": [
@@ -1108,7 +1108,7 @@
         },
         "/api/v1/certificados/{id}/": {
             "get": {
-                "operationId": "v1_certificados_retrieve",
+                "operationId": "api_v1_certificados_retrieve",
                 "description": "Retorna os dados de um certificado pertencente ao usuário autenticado.",
                 "summary": "Consultar certificado",
                 "parameters": [
@@ -1147,7 +1147,7 @@
         },
         "/api/v1/certificados/{id}/baixar/": {
             "get": {
-                "operationId": "v1_certificados_baixar_retrieve",
+                "operationId": "api_v1_certificados_baixar_retrieve",
                 "description": "Disponibiliza o arquivo PDF de um certificado pertencente ao usuário autenticado.",
                 "summary": "Baixar certificado em PDF",
                 "parameters": [
@@ -1190,7 +1190,7 @@
         },
         "/api/v1/certificados/validar/{id}/": {
             "get": {
-                "operationId": "v1_certificados_validar_retrieve",
+                "operationId": "api_v1_certificados_validar_retrieve",
                 "description": "Consulta publicamente um certificado pelo código de validação, sem exigir autenticação. Retorna os dados básicos de autenticidade quando encontrado ou informa que o certificado não existe.",
                 "summary": "Validar autenticidade de certificado",
                 "parameters": [
@@ -1238,7 +1238,7 @@
         },
         "/api/v1/contas/atualizar-token/": {
             "post": {
-                "operationId": "v1_contas_atualizar_token_create",
+                "operationId": "api_v1_contas_atualizar_token_create",
                 "description": "Gera um novo token de acesso a partir de um refresh token válido.",
                 "summary": "Atualizar token de acesso",
                 "tags": [
@@ -1280,7 +1280,7 @@
         },
         "/api/v1/contas/cadastro/": {
             "post": {
-                "operationId": "v1_contas_cadastro_create",
+                "operationId": "api_v1_contas_cadastro_create",
                 "description": "Cria uma conta de participante. A solicitação de perfil de organizador é opcional e, quando enviada, exige SIAPE e e-mail institucional. A solicitação não concede automaticamente o perfil de organizador.",
                 "summary": "Cadastrar participante",
                 "tags": [
@@ -1328,7 +1328,7 @@
         },
         "/api/v1/contas/login/": {
             "post": {
-                "operationId": "v1_contas_login_create",
+                "operationId": "api_v1_contas_login_create",
                 "description": "Autentica o usuário e retorna os tokens JWT de acesso e atualização, além dos dados do usuário. Participantes e administradores utilizam e-mail; organizadores utilizam SIAPE.",
                 "summary": "Realizar login",
                 "tags": [
@@ -1379,7 +1379,7 @@
         },
         "/api/v1/contas/logout/": {
             "post": {
-                "operationId": "v1_contas_logout_create",
+                "operationId": "api_v1_contas_logout_create",
                 "description": "Invalida o refresh token informado. Exige autenticação e aceita somente um token pertencente ao usuário autenticado.",
                 "summary": "Realizar logout",
                 "tags": [
@@ -1429,7 +1429,7 @@
         },
         "/api/v1/contas/recuperacao-senha/": {
             "post": {
-                "operationId": "v1_contas_recuperacao_senha_create",
+                "operationId": "api_v1_contas_recuperacao_senha_create",
                 "description": "Recebe o e-mail da conta e solicita o envio de um código de recuperação. O código possui validade de 15 minutos. A resposta é genérica, independentemente da existência da conta, para evitar a identificação de e-mails cadastrados.",
                 "summary": "Solicitar recuperação de senha",
                 "tags": [
@@ -1473,7 +1473,7 @@
         },
         "/api/v1/contas/redefinir-senha/": {
             "post": {
-                "operationId": "v1_contas_redefinir_senha_create",
+                "operationId": "api_v1_contas_redefinir_senha_create",
                 "description": "Redefine a senha utilizando o e-mail da conta, o código de recuperação válido e a nova senha. O código expira em 15 minutos e permite no máximo cinco tentativas. Após a redefinição, os refresh tokens registrados para o usuário são revogados.",
                 "summary": "Redefinir senha",
                 "tags": [
@@ -1517,7 +1517,7 @@
         },
         "/api/v1/contas/verificar-codigo/": {
             "post": {
-                "operationId": "v1_contas_verificar_codigo_create",
+                "operationId": "api_v1_contas_verificar_codigo_create",
                 "description": "Verifica se o código de recuperação informado corresponde à conta e continua válido. O código possui validade de 15 minutos e permite no máximo cinco tentativas. Esta operação não altera a senha nem consome o código.",
                 "summary": "Verificar código de recuperação",
                 "tags": [
@@ -1561,7 +1561,7 @@
         },
         "/api/v1/eventos/": {
             "get": {
-                "operationId": "v1_eventos_list",
+                "operationId": "api_v1_eventos_list",
                 "description": "Lista os eventos cadastrados, excluindo por padrão aqueles que foram excluídos logicamente. Permite pesquisar por título, descrição ou tipo, filtrar pelo tipo e pela situação do evento. Administradores também podem solicitar a inclusão de eventos excluídos logicamente.",
                 "summary": "Listar eventos",
                 "parameters": [
@@ -1630,7 +1630,7 @@
                 }
             },
             "post": {
-                "operationId": "v1_eventos_create",
+                "operationId": "api_v1_eventos_create",
                 "description": "Cadastra um evento. Organizadores podem criar somente eventos sob sua própria responsabilidade. Administradores também podem criar eventos e definir o organizador responsável.",
                 "summary": "Criar evento",
                 "tags": [
@@ -1677,7 +1677,7 @@
         },
         "/api/v1/eventos/{id}/": {
             "get": {
-                "operationId": "v1_eventos_retrieve",
+                "operationId": "api_v1_eventos_retrieve",
                 "description": "Retorna os dados de um evento específico.",
                 "summary": "Consultar evento",
                 "parameters": [
@@ -1715,7 +1715,7 @@
                 }
             },
             "put": {
-                "operationId": "v1_eventos_update",
+                "operationId": "api_v1_eventos_update",
                 "description": "Atualiza os dados de um evento. A operação exige permissão para gerenciar o evento. A transferência de responsabilidade não pode ser feita por esta operação e deve utilizar a rota administrativa específica.",
                 "summary": "Atualizar evento",
                 "parameters": [
@@ -1772,7 +1772,7 @@
                 }
             },
             "patch": {
-                "operationId": "v1_eventos_partial_update",
+                "operationId": "api_v1_eventos_partial_update",
                 "description": "Atualiza parcialmente os dados de um evento. A operação exige permissão para gerenciar o evento. A transferência de responsabilidade deve utilizar a rota administrativa específica.",
                 "summary": "Atualizar parcialmente evento",
                 "parameters": [
@@ -1828,7 +1828,7 @@
                 }
             },
             "delete": {
-                "operationId": "v1_eventos_destroy",
+                "operationId": "api_v1_eventos_destroy",
                 "description": "Realiza a exclusão lógica do evento, preservando seu histórico. Organizadores não podem excluir eventos que possuam inscrições, atividades ou sessões. Nesses casos, a exclusão é permitida somente a administradores.",
                 "summary": "Excluir evento",
                 "parameters": [
@@ -1860,7 +1860,7 @@
         },
         "/api/v1/eventos/{id}/cancelar/": {
             "post": {
-                "operationId": "v1_eventos_cancelar_create",
+                "operationId": "api_v1_eventos_cancelar_create",
                 "description": "Cancela um evento que ainda não foi finalizado. O cancelamento encerra as inscrições ativas do evento e das atividades vinculadas, registra o histórico das alterações e marca as atividades como canceladas. A operação não pode ser realizada em eventos excluídos, finalizados ou já cancelados.",
                 "summary": "Cancelar evento",
                 "parameters": [
@@ -1899,7 +1899,7 @@
         },
         "/api/v1/frequencias-atividades/": {
             "get": {
-                "operationId": "v1_frequencias_atividades_list",
+                "operationId": "api_v1_frequencias_atividades_list",
                 "description": "Lista os registros de frequência das atividades acessíveis ao usuário autenticado, conforme seu vínculo com os eventos.",
                 "summary": "Listar frequências das atividades",
                 "parameters": [
@@ -1935,7 +1935,7 @@
                 }
             },
             "post": {
-                "operationId": "v1_frequencias_atividades_create",
+                "operationId": "api_v1_frequencias_atividades_create",
                 "description": "Registra a presença ou ausência de um participante em uma atividade vinculada a um evento. Exige confirmação explícita, inscrições ativas e autorização do organizador responsável. Cada inscrição na atividade pode ter apenas um registro.",
                 "summary": "Registrar frequência em atividade",
                 "tags": [
@@ -1988,7 +1988,7 @@
         },
         "/api/v1/frequencias-atividades/{id}/": {
             "get": {
-                "operationId": "v1_frequencias_atividades_retrieve",
+                "operationId": "api_v1_frequencias_atividades_retrieve",
                 "description": "Consulta um registro individual de frequência de atividade.",
                 "summary": "Consultar frequência de atividade",
                 "parameters": [
@@ -2027,7 +2027,7 @@
         },
         "/api/v1/frequencias-eventos/": {
             "get": {
-                "operationId": "v1_frequencias_eventos_list",
+                "operationId": "api_v1_frequencias_eventos_list",
                 "description": "Lista os registros de frequência dos eventos acessíveis ao usuário autenticado. Organizadores consultam frequências dos eventos sob sua responsabilidade e suas próprias frequências como participantes. Administradores podem consultar todas as frequências.",
                 "summary": "Listar frequências dos eventos",
                 "parameters": [
@@ -2063,7 +2063,7 @@
                 }
             },
             "post": {
-                "operationId": "v1_frequencias_eventos_create",
+                "operationId": "api_v1_frequencias_eventos_create",
                 "description": "Registra a presença ou ausência de um participante em um evento. A operação exige confirmação explícita e só pode ser realizada pelo organizador responsável. Cada inscrição pode ter apenas um registro de frequência.",
                 "summary": "Registrar frequência em evento",
                 "tags": [
@@ -2116,7 +2116,7 @@
         },
         "/api/v1/frequencias-eventos/{id}/": {
             "get": {
-                "operationId": "v1_frequencias_eventos_retrieve",
+                "operationId": "api_v1_frequencias_eventos_retrieve",
                 "description": "Consulta um registro individual de frequência de evento.",
                 "summary": "Consultar frequência de evento",
                 "parameters": [
@@ -2155,7 +2155,7 @@
         },
         "/api/v1/inscricoes/": {
             "get": {
-                "operationId": "v1_inscricoes_list",
+                "operationId": "api_v1_inscricoes_list",
                 "description": "Lista as inscrições que o usuário autenticado pode consultar. Participantes visualizam suas próprias inscrições. Organizadores e administradores também podem consultar as inscrições dos eventos que organizam.",
                 "summary": "Listar inscrições",
                 "parameters": [
@@ -2193,7 +2193,7 @@
         },
         "/api/v1/inscricoes-atividades/": {
             "get": {
-                "operationId": "v1_inscricoes_atividades_list",
+                "operationId": "api_v1_inscricoes_atividades_list",
                 "description": "Lista as inscrições em atividades acessíveis ao usuário autenticado, conforme seu perfil e vínculo com os eventos.",
                 "summary": "Listar inscrições em atividades",
                 "parameters": [
@@ -2231,7 +2231,7 @@
         },
         "/api/v1/inscricoes-atividades/{id}/": {
             "get": {
-                "operationId": "v1_inscricoes_atividades_retrieve",
+                "operationId": "api_v1_inscricoes_atividades_retrieve",
                 "description": "Consulta os detalhes de uma inscrição em atividade.",
                 "summary": "Consultar inscrição em atividade",
                 "parameters": [
@@ -2270,7 +2270,7 @@
         },
         "/api/v1/inscricoes-atividades/{id}/cancelar/": {
             "post": {
-                "operationId": "v1_inscricoes_atividades_cancelar_create",
+                "operationId": "api_v1_inscricoes_atividades_cancelar_create",
                 "description": "Permite que o participante cancele sua própria inscrição em uma atividade, desde que a inscrição principal esteja ativa e os prazos permitam o cancelamento.",
                 "summary": "Cancelar inscrição em atividade",
                 "parameters": [
@@ -2312,7 +2312,7 @@
         },
         "/api/v1/inscricoes/{id}/": {
             "get": {
-                "operationId": "v1_inscricoes_retrieve",
+                "operationId": "api_v1_inscricoes_retrieve",
                 "description": "Consulta os detalhes de uma inscrição acessível ao usuário.",
                 "summary": "Consultar inscrição",
                 "parameters": [
@@ -2351,7 +2351,7 @@
         },
         "/api/v1/inscricoes/{id}/atividades/": {
             "post": {
-                "operationId": "v1_inscricoes_atividades_create",
+                "operationId": "api_v1_inscricoes_atividades_create",
                 "description": "Inscreve o participante em uma atividade vinculada ao evento. Verifica a inscrição principal, a disponibilidade de vagas e possíveis conflitos de horários com outras atividades em que o participante já esteja inscrito.",
                 "summary": "Inscrever-se em atividades",
                 "parameters": [
@@ -2413,7 +2413,7 @@
         },
         "/api/v1/inscricoes/{id}/cancelar/": {
             "post": {
-                "operationId": "v1_inscricoes_cancelar_create",
+                "operationId": "api_v1_inscricoes_cancelar_create",
                 "description": "Permite que o participante cancele sua própria inscrição antes do início do evento. As inscrições ativas nas atividades vinculadas também são canceladas e registradas no histórico.",
                 "summary": "Cancelar inscrição em evento",
                 "parameters": [
@@ -2455,7 +2455,7 @@
         },
         "/api/v1/inscricoes/{id}/historico/": {
             "get": {
-                "operationId": "v1_inscricoes_historico_list",
+                "operationId": "api_v1_inscricoes_historico_list",
                 "description": "Retorna o histórico de alterações da inscrição. O participante e o organizador responsável pelo evento podem consultar esses registros.",
                 "summary": "Consultar histórico da inscrição",
                 "parameters": [
@@ -2503,7 +2503,7 @@
         },
         "/api/v1/inscricoes/{id}/reativar/": {
             "post": {
-                "operationId": "v1_inscricoes_reativar_create",
+                "operationId": "api_v1_inscricoes_reativar_create",
                 "description": "Reativa uma inscrição cancelada, desde que o período de inscrições esteja aberto e ainda existam vagas.",
                 "summary": "Reativar inscrição em evento",
                 "parameters": [
@@ -2545,7 +2545,7 @@
         },
         "/api/v1/inscricoes/minhas/": {
             "get": {
-                "operationId": "v1_inscricoes_minhas_list",
+                "operationId": "api_v1_inscricoes_minhas_list",
                 "description": "Retorna as inscrições do participante autenticado.",
                 "summary": "Listar minhas inscrições",
                 "parameters": [
@@ -2583,7 +2583,7 @@
         },
         "/api/v1/inscricoes/realizar-inscricao/": {
             "post": {
-                "operationId": "v1_inscricoes_realizar_inscricao_create",
+                "operationId": "api_v1_inscricoes_realizar_inscricao_create",
                 "description": "Inscreve o participante em um evento. Verifica o período de inscrições, a disponibilidade de vagas e as regras de participação. Uma inscrição anteriormente cancelada pode ser reativada quando as condições forem atendidas.",
                 "summary": "Realizar inscrição em evento",
                 "tags": [
@@ -2633,7 +2633,7 @@
         },
         "/api/v1/listas-frequencia/{id}/": {
             "get": {
-                "operationId": "v1_listas_frequencia_retrieve",
+                "operationId": "api_v1_listas_frequencia_retrieve",
                 "description": "Gera uma lista em PDF com os participantes inscritos ativamente no evento e a situação da frequência de cada um. A situação pode ser Presente, Ausente ou Não marcada. Não permite exportar quando não existem participantes inscritos. Organizadores responsáveis e administradores podem realizar a exportação.",
                 "summary": "Exportar frequência do evento em PDF",
                 "parameters": [
@@ -2679,7 +2679,7 @@
         },
         "/api/v1/listas-frequencia/atividades/{id}/": {
             "get": {
-                "operationId": "v1_listas_frequencia_atividades_retrieve",
+                "operationId": "api_v1_listas_frequencia_atividades_retrieve",
                 "description": "Gera uma lista em PDF com os participantes inscritos ativamente na atividade e a situação da frequência de cada um. A situação pode ser Presente, Ausente ou Não marcada. Não permite exportar quando não existem participantes inscritos. Organizadores responsáveis e administradores podem exportar.",
                 "summary": "Exportar frequência da atividade em PDF",
                 "parameters": [
@@ -2724,7 +2724,7 @@
         },
         "/api/v1/sessoes-atividades/": {
             "get": {
-                "operationId": "v1_sessoes_atividades_list",
+                "operationId": "api_v1_sessoes_atividades_list",
                 "description": "Lista as sessões de eventos ou atividades, considerando somente registros vinculados a eventos que não foram excluídos logicamente.",
                 "summary": "Listar sessões",
                 "parameters": [
@@ -2761,7 +2761,7 @@
                 }
             },
             "post": {
-                "operationId": "v1_sessoes_atividades_create",
+                "operationId": "api_v1_sessoes_atividades_create",
                 "description": "Cria uma sessão vinculada a um evento ou a uma atividade. A operação exige permissão para gerenciar o evento e não permite cadastrar sessões em eventos ou atividades encerrados ou cancelados.",
                 "summary": "Criar sessão",
                 "tags": [
@@ -2808,7 +2808,7 @@
         },
         "/api/v1/sessoes-atividades/{id}/": {
             "get": {
-                "operationId": "v1_sessoes_atividades_retrieve",
+                "operationId": "api_v1_sessoes_atividades_retrieve",
                 "description": "Retorna os dados de uma sessão específica.",
                 "summary": "Consultar sessão",
                 "parameters": [
@@ -2846,7 +2846,7 @@
                 }
             },
             "put": {
-                "operationId": "v1_sessoes_atividades_update",
+                "operationId": "api_v1_sessoes_atividades_update",
                 "description": "Atualiza os dados de uma sessão. A operação exige permissão para gerenciar o evento ou atividade correspondente e não permite alterações em eventos ou atividades encerrados ou cancelados.",
                 "summary": "Atualizar sessão",
                 "parameters": [
@@ -2903,7 +2903,7 @@
                 }
             },
             "patch": {
-                "operationId": "v1_sessoes_atividades_partial_update",
+                "operationId": "api_v1_sessoes_atividades_partial_update",
                 "description": "Atualiza parcialmente os dados de uma sessão. A operação exige permissão para gerenciar o evento ou atividade correspondente e não permite alterações em eventos ou atividades encerrados ou cancelados.",
                 "summary": "Atualizar parcialmente sessão",
                 "parameters": [
@@ -2959,7 +2959,7 @@
                 }
             },
             "delete": {
-                "operationId": "v1_sessoes_atividades_destroy",
+                "operationId": "api_v1_sessoes_atividades_destroy",
                 "description": "Exclui uma sessão. A operação exige permissão para gerenciar o evento ou atividade correspondente e não permite exclusões em eventos ou atividades encerrados ou cancelados.",
                 "summary": "Excluir sessão",
                 "parameters": [
@@ -2991,7 +2991,7 @@
         },
         "/api/v1/sessoes-eventos/": {
             "get": {
-                "operationId": "v1_sessoes_eventos_list",
+                "operationId": "api_v1_sessoes_eventos_list",
                 "description": "Lista as sessões de eventos ou atividades, considerando somente registros vinculados a eventos que não foram excluídos logicamente.",
                 "summary": "Listar sessões",
                 "parameters": [
@@ -3028,7 +3028,7 @@
                 }
             },
             "post": {
-                "operationId": "v1_sessoes_eventos_create",
+                "operationId": "api_v1_sessoes_eventos_create",
                 "description": "Cria uma sessão vinculada a um evento ou a uma atividade. A operação exige permissão para gerenciar o evento e não permite cadastrar sessões em eventos ou atividades encerrados ou cancelados.",
                 "summary": "Criar sessão",
                 "tags": [
@@ -3075,7 +3075,7 @@
         },
         "/api/v1/sessoes-eventos/{id}/": {
             "get": {
-                "operationId": "v1_sessoes_eventos_retrieve",
+                "operationId": "api_v1_sessoes_eventos_retrieve",
                 "description": "Retorna os dados de uma sessão específica.",
                 "summary": "Consultar sessão",
                 "parameters": [
@@ -3113,7 +3113,7 @@
                 }
             },
             "put": {
-                "operationId": "v1_sessoes_eventos_update",
+                "operationId": "api_v1_sessoes_eventos_update",
                 "description": "Atualiza os dados de uma sessão. A operação exige permissão para gerenciar o evento ou atividade correspondente e não permite alterações em eventos ou atividades encerrados ou cancelados.",
                 "summary": "Atualizar sessão",
                 "parameters": [
@@ -3170,7 +3170,7 @@
                 }
             },
             "patch": {
-                "operationId": "v1_sessoes_eventos_partial_update",
+                "operationId": "api_v1_sessoes_eventos_partial_update",
                 "description": "Atualiza parcialmente os dados de uma sessão. A operação exige permissão para gerenciar o evento ou atividade correspondente e não permite alterações em eventos ou atividades encerrados ou cancelados.",
                 "summary": "Atualizar parcialmente sessão",
                 "parameters": [
@@ -3226,7 +3226,7 @@
                 }
             },
             "delete": {
-                "operationId": "v1_sessoes_eventos_destroy",
+                "operationId": "api_v1_sessoes_eventos_destroy",
                 "description": "Exclui uma sessão. A operação exige permissão para gerenciar o evento ou atividade correspondente e não permite exclusões em eventos ou atividades encerrados ou cancelados.",
                 "summary": "Excluir sessão",
                 "parameters": [
@@ -3258,7 +3258,7 @@
         },
         "/api/v1/usuarios/alterar-email/": {
             "post": {
-                "operationId": "v1_usuarios_alterar_email_create",
+                "operationId": "api_v1_usuarios_alterar_email_create",
                 "description": "Solicita a alteração do e-mail da conta autenticada. Exige a senha atual e envia um código de confirmação ao novo endereço. O código possui validade de 15 minutos. O e-mail da conta só é atualizado após a confirmação do código.",
                 "summary": "Solicitar alteração de e-mail",
                 "tags": [
@@ -3307,7 +3307,7 @@
         },
         "/api/v1/usuarios/alterar-senha/": {
             "post": {
-                "operationId": "v1_usuarios_alterar_senha_create",
+                "operationId": "api_v1_usuarios_alterar_senha_create",
                 "description": "Altera a senha do usuário autenticado mediante confirmação da senha atual. A nova senha passa pela validação configurada no sistema. Após a alteração, os refresh tokens registrados para o usuário são revogados.",
                 "summary": "Alterar senha",
                 "tags": [
@@ -3353,7 +3353,7 @@
         },
         "/api/v1/usuarios/confirmar-email/": {
             "post": {
-                "operationId": "v1_usuarios_confirmar_email_create",
+                "operationId": "api_v1_usuarios_confirmar_email_create",
                 "description": "Confirma a alteração do e-mail utilizando o código enviado ao novo endereço. O código possui validade de 15 minutos e permite no máximo cinco tentativas. Após a confirmação, o novo endereço passa a ser o e-mail da conta.",
                 "summary": "Confirmar alteração de e-mail",
                 "tags": [
@@ -3406,7 +3406,7 @@
         },
         "/api/v1/usuarios/meu-perfil/": {
             "get": {
-                "operationId": "v1_usuarios_meu_perfil_retrieve",
+                "operationId": "api_v1_usuarios_meu_perfil_retrieve",
                 "description": "Retorna os dados do perfil do usuário autenticado. A consulta sempre utiliza a conta associada ao token JWT.",
                 "summary": "Consultar meu perfil",
                 "tags": [
@@ -3431,7 +3431,7 @@
                 }
             },
             "put": {
-                "operationId": "v1_usuarios_meu_perfil_update",
+                "operationId": "api_v1_usuarios_meu_perfil_update",
                 "description": "Atualiza os dados editáveis do perfil do usuário autenticado. Os campos definidos como somente leitura não podem ser alterados por esta operação.",
                 "summary": "Atualizar meu perfil",
                 "tags": [
@@ -3476,7 +3476,7 @@
                 }
             },
             "patch": {
-                "operationId": "v1_usuarios_meu_perfil_partial_update",
+                "operationId": "api_v1_usuarios_meu_perfil_partial_update",
                 "description": "Atualiza parcialmente os dados editáveis do perfil do usuário autenticado. Os campos definidos como somente leitura não podem ser alterados por esta operação.",
                 "summary": "Atualizar parcialmente meu perfil",
                 "tags": [
@@ -3528,6 +3528,14 @@
                 "properties": {
                     "role": {
                         "$ref": "#/components/schemas/AdminChangeUserRoleRequestRoleEnum"
+                    },
+                    "siape": {
+                        "type": "string",
+                        "maxLength": 30
+                    },
+                    "institutional_email": {
+                        "type": "string",
+                        "format": "email"
                     }
                 },
                 "required": [
@@ -3537,10 +3545,11 @@
             "AdminChangeUserRoleRequestRoleEnum": {
                 "enum": [
                     "admin",
-                    "participant"
+                    "participant",
+                    "organizer"
                 ],
                 "type": "string",
-                "description": "* `admin` - admin\n* `participant` - participant"
+                "description": "* `admin` - admin\n* `participant` - participant\n* `organizer` - organizer"
             },
             "AdminChangeUserRoleResponse": {
                 "type": "object",

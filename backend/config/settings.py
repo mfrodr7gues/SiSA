@@ -129,22 +129,32 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Banco de dados
 # ============================================================
 
+POSTGRES_DB = os.getenv('POSTGRES_DB')
+
+# Em produção, exige PostgreSQL.
+if not DEBUG and not POSTGRES_DB:
+    raise ImproperlyConfigured(
+        'Configure POSTGRES_DB no ambiente de produção.'
+    )
+
 DATABASES = {
     'default': {
         'ENGINE': (
             'django.db.backends.postgresql'
-            if os.getenv('POSTGRES_DB')
+            if POSTGRES_DB
             else 'django.db.backends.sqlite3'
         ),
-        'NAME': os.getenv(
-            'POSTGRES_DB',
-            str(BASE_DIR / 'db.sqlite3')
-        ),
+        'NAME': POSTGRES_DB or str(BASE_DIR / 'db.sqlite3'),
         'USER': os.getenv('POSTGRES_USER', 'sisa'),
         'PASSWORD': os.getenv('POSTGRES_PASSWORD', ''),
         'HOST': os.getenv('POSTGRES_HOST', 'db'),
         'PORT': os.getenv('POSTGRES_PORT', '5432'),
         'CONN_MAX_AGE': 60,
+        'OPTIONS': (
+            {'sslmode': os.getenv('POSTGRES_SSLMODE')}
+            if os.getenv('POSTGRES_SSLMODE')
+            else {}
+        ),
     }
 }
 
@@ -286,10 +296,47 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-STORAGES = {
-    'default': {
+# Verifica se as credenciais do Supabase foram configuradas.
+SUPABASE_STORAGE_ENABLED = all([
+    os.getenv('AWS_S3_ENDPOINT_URL'),
+    os.getenv('AWS_ACCESS_KEY_ID'),
+    os.getenv('AWS_SECRET_ACCESS_KEY'),
+])
+
+# URL pública para exibição das imagens no site.
+AWS_PUBLIC_BUCKET_NAME = os.getenv(
+    'AWS_STORAGE_BUCKET_NAME',
+    'sisa-publico'
+)
+
+SUPABASE_PUBLIC_DOMAIN = (
+    'balpsaysbucebibxfayo.supabase.co'
+    f'/storage/v1/object/public/{AWS_PUBLIC_BUCKET_NAME}'
+)
+
+if SUPABASE_STORAGE_ENABLED:
+    DEFAULT_STORAGE = {
+        'BACKEND': 'storages.backends.s3.S3Storage',
+        'OPTIONS': {
+            'bucket_name': AWS_PUBLIC_BUCKET_NAME,
+            'endpoint_url': os.getenv('AWS_S3_ENDPOINT_URL'),
+            'region_name': os.getenv('AWS_S3_REGION_NAME', 'us-east-2'),
+            'access_key': os.getenv('AWS_ACCESS_KEY_ID'),
+            'secret_key': os.getenv('AWS_SECRET_ACCESS_KEY'),
+            'custom_domain': SUPABASE_PUBLIC_DOMAIN,
+            'querystring_auth': False,
+            'default_acl': None,
+            'addressing_style': 'path',
+            'file_overwrite': False,
+        },
+    }
+else:
+    DEFAULT_STORAGE = {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',
-    },
+    }
+
+STORAGES = {
+    'default': DEFAULT_STORAGE,
     'staticfiles': {
         'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
     },
