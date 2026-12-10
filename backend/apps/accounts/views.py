@@ -6,11 +6,11 @@
 import secrets
 from datetime import timedelta
 
-from django.conf import settings
+
 from django.contrib.auth.hashers import make_password, check_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.mail import send_mail
+from .email_service import enviar_email
 from django.db import transaction, IntegrityError
 from django.utils import timezone
 
@@ -224,6 +224,7 @@ class MeView(generics.RetrieveUpdateAPIView):
         return self.request.user
 
 
+
 class PasswordRecoveryView(APIView):
     permission_classes = [AllowAny]
 
@@ -296,15 +297,13 @@ class PasswordRecoveryView(APIView):
                     expires_at=agora + timedelta(minutes=15),
                 )
 
-                send_mail(
-                    'SiSA — recuperação de senha',
-                    (
+                enviar_email(
+                    destinatario=usuario.email,
+                    assunto='SiSA — recuperação de senha',
+                    mensagem=(
                         f'Seu código de recuperação é {codigo}. '
                         'Válido por 15 minutos.'
                     ),
-                    settings.DEFAULT_FROM_EMAIL,
-                    [usuario.email],
-                    fail_silently=False,
                 )
 
         except Exception:
@@ -314,6 +313,7 @@ class PasswordRecoveryView(APIView):
             )
 
         return Response(RESPOSTA_RECUPERACAO)
+
 
 
 class PasswordResetView(APIView):
@@ -575,6 +575,7 @@ class ChangePasswordView(APIView):
         })
 
 
+
 class ChangeEmailView(APIView):
     """Solicita a alteração do e-mail; a troca exige confirmação."""
 
@@ -672,15 +673,13 @@ class ChangeEmailView(APIView):
                     expires_at=agora + timedelta(minutes=15),
                 )
 
-                send_mail(
-                    'SiSA — confirmação de novo e-mail',
-                    (
+                enviar_email(
+                    destinatario=novo_email,
+                    assunto='SiSA — confirmação de novo e-mail',
+                    mensagem=(
                         f'Seu código de confirmação é {codigo}. '
                         'Válido por 15 minutos.'
                     ),
-                    settings.DEFAULT_FROM_EMAIL,
-                    [novo_email],
-                    fail_silently=False,
                 )
 
         except Exception:
@@ -705,6 +704,7 @@ class ChangeEmailView(APIView):
             },
             status=202,
         )
+
 
 
 class ConfirmEmailView(APIView):

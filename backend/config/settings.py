@@ -5,8 +5,10 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / '.env')
 
 
 # ============================================================
@@ -371,6 +373,18 @@ EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', '1') == '1'
 DEFAULT_FROM_EMAIL = os.getenv(
     'DEFAULT_FROM_EMAIL',
     'SiSA <noreply@example.invalid>'
+)
+
+# ============================================================
+# Gmail API
+# ============================================================
+
+GMAIL_CLIENT_ID = os.getenv('GMAIL_CLIENT_ID', '')
+GMAIL_CLIENT_SECRET = os.getenv('GMAIL_CLIENT_SECRET', '')
+GMAIL_REFRESH_TOKEN = os.getenv('GMAIL_REFRESH_TOKEN', '')
+GMAIL_SENDER_EMAIL = os.getenv(
+    'GMAIL_SENDER_EMAIL',
+    'sisa.ifce.cedro@gmail.com'
 )
 
 

@@ -44,7 +44,10 @@ def test_change_email_requires_confirmation_at_new_address(monkeypatch):
         full_name="Participante Teste",
     )
     mensagens = []
-    monkeypatch.setattr('apps.accounts.views.send_mail', lambda subject, message, from_email, recipient_list, fail_silently: mensagens.append(message))
+    monkeypatch.setattr(
+        'apps.accounts.views.enviar_email',
+        lambda destinatario, assunto, mensagem: mensagens.append(mensagem),
+    )
     client = APIClient()
     client.force_authenticate(user=user)
 
@@ -215,7 +218,10 @@ def test_password_recovery_uses_four_digit_code_and_resend_cooldown(monkeypatch)
     )
     mensagens = []
     monkeypatch.setattr('apps.accounts.views.secrets.randbelow', lambda limite: 7)
-    monkeypatch.setattr('apps.accounts.views.send_mail', lambda subject, message, from_email, recipient_list, fail_silently: mensagens.append(message))
+    monkeypatch.setattr(
+        'apps.accounts.views.enviar_email',
+        lambda destinatario, assunto, mensagem: mensagens.append(mensagem),
+    )
     client = APIClient()
 
     resposta = client.post('/api/v1/contas/recuperacao-senha/', {'email': user.email}, format='json')

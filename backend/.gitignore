@@ -12,3 +12,5 @@ staticfiles/
 .vscode/
 .idea/
 private_certificates/
+
+gmail_oauth_client.json
